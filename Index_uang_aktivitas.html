@@ -1,0 +1,3408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Transaksi - Hybrid Aktivitas & Keuangan</title>
+  <!-- SheetJS Library untuk Export & Import Excel (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #f4f6f8;
+      color: #1e293b;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 70px;
+    }
+
+    /* --- SIDEBAR NAVBAR --- */
+    .sidebar-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(2px);
+      z-index: 99;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.25s ease;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 250px;
+      height: 100vh;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-overlay.open { opacity: 1; visibility: visible; }
+
+    .sidebar-header {
+      padding: 20px 18px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-logo {
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-logo svg { width: 22px; height: 22px; fill: #2563eb; }
+
+    .sidebar-menu {
+      list-style: none;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .menu-item a {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #64748b;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    .menu-item a svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+    }
+
+    .menu-item a:hover,
+    .menu-item.active a {
+      background-color: #eff6ff;
+      color: #2563eb;
+      font-weight: 600;
+    }
+
+    .menu-item.active a svg { stroke: #2563eb; }
+
+    .sidebar-footer {
+      padding: 16px 18px;
+      border-top: 1px solid #f1f5f9;
+      background-color: #ffffff;
+    }
+
+    .credit-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .credit-name { font-size: 0.8rem; color: #475569; font-weight: 600; }
+    .credit-link { color: #2563eb; text-decoration: none; }
+    .credit-link:hover { text-decoration: underline; }
+
+    /* --- TOP BAR (MOBILE) --- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      height: 56px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .btn-toggle-menu {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-toggle-menu:active { background-color: #f1f5f9; }
+    .topbar-title { font-size: 1rem; font-weight: 700; color: #0f172a; }
+
+    /* --- LAYOUT UTAMA --- */
+    .main-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+
+    .content-area {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 769px) {
+      .sidebar { transform: translateX(0); }
+      .sidebar-overlay { display: none; }
+      .topbar { display: none; }
+      .main-wrapper { margin-left: 250px; }
+    }
+
+    /* --- CARD DB SWITCHER --- */
+    .db-manager-card, .db-schema-card, .asset-summary-card, .time-filter-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      width: 100%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .db-form-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+    }
+
+    @media(max-width: 480px) {
+      .db-form-row { grid-template-columns: 1fr; }
+    }
+
+    .db-status-tag {
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 12px;
+      background-color: #eff6ff;
+      color: #2563eb;
+      font-weight: 600;
+      border: 1px solid #bfdbfe;
+    }
+
+    .db-table-wrapper {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid #f1f5f9;
+      border-radius: 8px;
+      margin-top: 4px;
+    }
+
+    .db-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      text-align: left;
+    }
+
+    .db-table th {
+      background: #f8fafc;
+      color: #64748b;
+      padding: 6px 8px;
+      font-weight: 600;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+    }
+
+    .db-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #334155;
+    }
+
+    /* --- CARD STRUKTUR TABEL INDEXEDDB --- */
+    .schema-table-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .schema-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #2563eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .schema-columns-list {
+      font-size: 0.75rem;
+      color: #475569;
+      line-height: 1.4;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .schema-pill {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1d4ed8;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.7rem;
+    }
+
+    .schema-pill.new-col {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+      font-weight: 700;
+    }
+
+    /* --- CARD RINGKASAN ASET --- */
+    .asset-summary-card { gap: 10px; }
+
+    .asset-row {
+      display: grid;
+      grid-template-columns: 1fr auto min-content;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .asset-row.header-row {
+      border-bottom: 2px dashed #f1f5f9;
+      padding-bottom: 10px;
+      margin-bottom: 2px;
+    }
+
+    .asset-row.header-row .asset-label { font-size: 0.85rem; font-weight: 700; color: #0f172a; }
+    .asset-row.header-row .asset-value { font-size: 1.05rem; font-weight: 800; }
+
+    .asset-row .asset-label {
+      font-size: 0.825rem;
+      font-weight: 500;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .asset-row .asset-value { font-size: 0.875rem; font-weight: 700; text-align: right; }
+    .asset-value.plus { color: #059669; }
+    .asset-value.minus { color: #dc2626; }
+    .asset-value.neutral { color: #64748b; }
+
+    .asset-row.footer-row {
+      border-top: 1px solid #f1f5f9;
+      padding-top: 10px;
+      margin-top: 4px;
+    }
+
+    .asset-row.footer-row .asset-label { font-size: 0.8rem; font-weight: 600; color: #64748b; }
+    .asset-row.footer-row .asset-value { font-size: 0.9rem; font-weight: 700; }
+
+    .wallet-checkbox { width: 18px; height: 18px; accent-color: #2563eb; cursor: pointer; }
+    .empty-col { width: 18px; }
+    .wallet-actions { display: flex; gap: 6px; margin-left: auto; }
+
+    .btn-icon-action {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #94a3b8;
+      padding: 2px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s;
+    }
+
+    .btn-icon-action:hover { color: #2563eb; }
+    .btn-icon-action.delete:hover { color: #dc2626; }
+
+    .btn-add-wallet {
+      background-color: #eff6ff;
+      color: #2563eb;
+      border: 1px dashed #bfdbfe;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+      transition: background-color 0.15s;
+    }
+
+    .btn-add-wallet:hover { background-color: #dbeafe; }
+
+    .patent-badge {
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background-color: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    /* --- FILTER STATUS AKTIVITAS / TUGAS --- */
+    .task-filter-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+
+    .task-filter-btn {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .task-filter-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+
+    .task-count-pill {
+      font-size: 0.65rem;
+      padding: 1px 5px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.08);
+    }
+
+    .task-filter-btn.active .task-count-pill {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    /* --- CARD FILTER WAKTU --- */
+    .filter-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 8px;
+      gap: 2px;
+      overflow-x: auto;
+    }
+
+    .filter-tab-btn {
+      background: transparent;
+      border: none;
+      padding: 6px 2px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #64748b;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .filter-tab-btn.active {
+      background: #ffffff;
+      color: #2563eb;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .slider-wrapper { display: flex; flex-direction: column; gap: 10px; }
+    .slider-section-title { font-size: 0.75rem; font-weight: 700; color: #2563eb; border-bottom: 1px solid #eff6ff; padding-bottom: 2px; margin-top: 4px; }
+    .slider-group { display: flex; flex-direction: column; gap: 4px; }
+    .slider-group-label { font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+    .slider-container { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .slider-container::-webkit-scrollbar { display: none; }
+
+    .slider-pill {
+      flex: 0 0 auto;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 5px 12px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .slider-pill:hover { background: #f1f5f9; }
+    .slider-pill.active { background: #eff6ff; border-color: #2563eb; color: #2563eb; font-weight: 600; }
+
+    .filter-status-info {
+      font-size: 0.75rem;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 8px;
+    }
+
+    .filter-status-info span { font-weight: 600; color: #0f172a; }
+
+    /* --- STYLING CARD KELOMPOK TANGGAL & STICKY HEADER --- */
+    .date-group-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      width: 100%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 16px;
+      overflow: visible;
+    }
+
+    .date-group-header {
+      position: sticky;
+      top: 56px;
+      background: #f8fafc;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+    }
+
+    @media (min-width: 769px) {
+      .date-group-header { top: 0; }
+    }
+
+    .date-tx-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 0.15s ease;
+    }
+
+    .date-tx-item:last-child {
+      border-bottom: none;
+      border-bottom-left-radius: 12px;
+      border-bottom-right-radius: 12px;
+    }
+
+    .date-tx-item:active,
+    .date-tx-item:hover { background-color: #f8fafc; }
+
+    .date-tx-item.selisih-record-item {
+      background: #fcfdfe;
+      border-left: 3px solid #cbd5e1;
+    }
+
+    .date-tx-item.task-pending-item {
+      background: #fffdf7;
+      border-left: 3px solid #f59e0b;
+    }
+
+    /* Tombol Check Cepat Selesai/Belum */
+    .btn-quick-task-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .btn-quick-task-check:hover {
+      border-color: #2563eb;
+    }
+
+    .btn-quick-task-check.checked {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+
+    .tx-amount { font-size: 0.95rem; font-weight: 700; text-align: right; }
+    .tx-amount.plus { color: #059669; }
+    .tx-amount.minus { color: #dc2626; }
+    .tx-amount.opname { color: #2563eb; }
+    .tx-amount.neutral { color: #64748b; }
+
+    /* Badge Status Tercatat & Status Tugas */
+    .badge-recorded {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .badge-recorded.yes {
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+    }
+    .badge-recorded.no {
+      background: #fffbeb;
+      color: #d97706;
+      border: 1px solid #fde68a;
+    }
+    .badge-task-done {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    .badge-task-pending {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+
+    /* --- FLOATING BOTTOM NAVBAR --- */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      z-index: 90;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+    }
+
+    @media (min-width: 769px) {
+      .bottom-nav { left: 250px; width: calc(100% - 250px); }
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: #64748b;
+      text-decoration: none;
+      font-size: 0.65rem;
+      font-weight: 600;
+      background: none;
+      border: none;
+      cursor: pointer;
+      height: 100%;
+    }
+
+    .nav-item svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; }
+    .nav-item.active { color: #2563eb; }
+
+    .nav-btn-add {
+      position: relative;
+      top: -12px;
+      width: 48px;
+      height: 48px;
+      background: #2563eb;
+      border-radius: 50%;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+      margin: 0 auto;
+      border: 3px solid #ffffff;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .nav-btn-add:active { transform: scale(0.9); }
+    .nav-btn-add svg { width: 26px; height: 26px; stroke: #ffffff; stroke-width: 2.5; }
+
+    /* Modal / Popup */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+      z-index: 1000;
+    }
+
+    @media (min-width: 640px) {
+      .modal-overlay { align-items: center; padding: 20px; }
+    }
+
+    .modal-overlay.active { opacity: 1; visibility: visible; }
+
+    .modal-container {
+      background: #ffffff;
+      width: 100%;
+      max-width: 480px;
+      border-radius: 20px 20px 0 0;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    @media (min-width: 640px) {
+      .modal-container { border-radius: 16px; transform: translateY(20px); }
+    }
+
+    .modal-overlay.active .modal-container { transform: translateY(0); }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 12px;
+    }
+
+    .modal-title { font-size: 1rem; font-weight: 700; color: #0f172a; }
+
+    .modal-close {
+      background: #f1f5f9;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 1rem;
+      cursor: pointer;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-body { display: flex; flex-direction: column; gap: 14px; }
+    .detail-item { display: flex; flex-direction: column; gap: 4px; }
+    .detail-label { font-size: 0.75rem; color: #64748b; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+    .detail-value { font-size: 0.95rem; color: #1e293b; font-weight: 500; }
+    .detail-value.amount { font-size: 1.25rem; font-weight: 700; }
+    .detail-value.amount.plus { color: #059669; }
+    .detail-value.amount.minus { color: #dc2626; }
+    .detail-value.amount.opname { color: #2563eb; }
+    .detail-value.note-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.9rem;
+      color: #334155;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Form Input Modal */
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-input, .form-select {
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      background: #fff;
+    }
+    .form-input:focus, .form-select:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+    .form-input:disabled, .form-select:disabled {
+      background-color: #f1f5f9;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+    .btn-submit {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-submit:hover { background-color: #1d4ed8; }
+    .btn-secondary {
+      background-color: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .btn-secondary:hover { background-color: #e2e8f0; }
+    .btn-edit-blue {
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.85rem;
+      flex: 1;
+    }
+    .btn-edit-blue:hover { background-color: #1d4ed8; }
+    .error-msg { font-size: 0.75rem; color: #dc2626; display: none; }
+
+    /* Segmented Toggle Status Tugas */
+    .task-status-toggle-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .task-radio-btn {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #f8fafc;
+      color: #475569;
+      transition: all 0.15s ease;
+    }
+    .task-radio-btn.active-belum {
+      background: #fffbeb;
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+    .task-radio-btn.active-selesai {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #047857;
+    }
+
+    /* Checkbox box in form */
+    .checkbox-card-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .checkbox-card-box:hover { border-color: #2563eb; background: #eff6ff; }
+    .checkbox-card-box input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: #2563eb;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .checkbox-card-text { display: flex; flex-direction: column; gap: 2px; }
+    .checkbox-card-title { font-size: 0.85rem; font-weight: 700; color: #0f172a; }
+    .checkbox-card-desc { font-size: 0.72rem; color: #64748b; line-height: 1.35; }
+
+    /* Wallet Search Box Custom Dropdown */
+    .wallet-search-wrapper { position: relative; }
+    .wallet-dropdown-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      width: 100%;
+      max-height: 160px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-top: none;
+      border-radius: 0 0 8px 8px;
+      z-index: 20;
+      display: none;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+    .wallet-dropdown-item {
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      color: #334155;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .wallet-dropdown-item:hover { background-color: #eff6ff; color: #2563eb; font-weight: 600; }
+
+    /* --- GOOGLE-STYLE DATEPICKER --- */
+    .g-datepicker-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .g-datepicker-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 8px;
+    }
+
+    .g-year-select {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #2563eb;
+      border: none;
+      background: transparent;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .g-month-nav { display: flex; align-items: center; gap: 8px; }
+    .g-month-title { font-size: 0.85rem; font-weight: 700; color: #0f172a; min-width: 70px; text-align: center; }
+
+    .g-nav-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #64748b;
+      padding: 4px 8px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      font-weight: 700;
+    }
+    .g-nav-btn:hover { background: #f1f5f9; }
+
+    .g-calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+
+    .g-day-name { font-size: 0.65rem; font-weight: 700; color: #94a3b8; padding-bottom: 4px; }
+
+    .g-day-cell {
+      font-size: 0.78rem;
+      font-weight: 500;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      color: #334155;
+      transition: all 0.15s ease;
+    }
+
+    .g-day-cell:hover:not(.empty) { background: #eff6ff; border-color: #bfdbfe; color: #2563eb; }
+    .g-day-cell.active { background: #2563eb !important; border-color: #2563eb !important; color: #ffffff !important; font-weight: 700; }
+    .g-day-cell.empty { cursor: default; }
+
+    .clock-trigger-row {
+      border-top: 1px solid #f1f5f9;
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    .clock-display {
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-family: monospace;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid #bfdbfe;
+      letter-spacing: 1px;
+    }
+    .btn-open-time-popup {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      color: #2563eb;
+      border: 1px solid #2563eb;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-open-time-popup:hover { background: #eff6ff; }
+
+    /* Popup Modal Khusus Time Picker & Eksekusi Selesai */
+    #timePickerModal, #completeTaskModal { z-index: 1100; }
+    .time-columns-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+    .time-col-box { display: flex; flex-direction: column; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; overflow: hidden; }
+    .time-col-header {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 5px 0;
+      text-align: center;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .time-wheel-viewport { position: relative; height: 144px; width: 100%; overflow: hidden; background: #ffffff; }
+    .time-wheel-highlight {
+      position: absolute;
+      top: 50%;
+      left: 4px;
+      right: 4px;
+      height: 36px;
+      transform: translateY(-50%);
+      background-color: #eff6ff;
+      border-top: 2px solid #2563eb;
+      border-bottom: 2px solid #2563eb;
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .time-wheel-viewport::before,
+    .time-wheel-viewport::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 38px;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .time-wheel-viewport::before { top: 0; background: linear-gradient(to bottom, rgba(255,255,255,0.92), rgba(255,255,255,0)); }
+    .time-wheel-viewport::after { bottom: 0; background: linear-gradient(to top, rgba(255,255,255,0.92), rgba(255,255,255,0)); }
+    .time-col-scroll {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      padding-top: 54px;
+      padding-bottom: 54px;
+      scrollbar-width: none;
+    }
+    .time-col-scroll::-webkit-scrollbar { display: none; }
+    .time-item-btn {
+      width: 100%;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      font-size: 0.9rem;
+      font-weight: 500;
+      font-family: monospace;
+      color: #64748b;
+      cursor: pointer;
+      scroll-snap-align: center;
+      transition: color 0.12s ease, transform 0.12s ease;
+      user-select: none;
+    }
+    .time-item-btn.in-blue { color: #2563eb; font-weight: 800; font-size: 1.05rem; }
+  </style>
+</head>
+<body>
+
+  <!-- BACKDROP/OVERLAY SIDEBAR -->
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR NAVBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-logo">
+        <svg viewBox="0 0 24 24"><path d="M21 18v1a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v1h-9a2 2 0 00-2 2v8a2 2 0 002 2h9z"></path></svg>
+        <span>CatatKu Hybrid</span>
+      </div>
+    </div>
+    
+    <ul class="sidebar-menu">
+      <li class="menu-item active">
+        <a href="#home">
+          <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
+          <span>Beranda</span>
+        </a>
+      </li>
+      <li class="menu-item">
+        <a href="#transaksi">
+          <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+          <span>Transaksi & Tugas</span>
+        </a>
+      </li>
+      <li class="menu-item">
+        <a href="#kategori">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+          <span>Kategori</span>
+        </a>
+      </li>
+      <li class="menu-item">
+        <a href="#laporan">
+          <svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"></path></svg>
+          <span>Laporan</span>
+        </a>
+      </li>
+      <li class="menu-item">
+        <a href="#pengaturan">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"></path></svg>
+          <span>Pengaturan</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="credit-title">Mode Hybrid</div>
+      <div class="credit-name">
+        <a href="#" class="credit-link">Keuangan + Aktivitas</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- CONTENT WRAPPER -->
+  <div class="main-wrapper">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <button class="btn-toggle-menu" onclick="toggleSidebar()" aria-label="Open Menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+      </button>
+      <div class="topbar-title">CatatKu Hybrid</div>
+    </header>
+
+    <!-- AREA KONTEN UTAMA -->
+    <main class="content-area">
+
+      <!-- CARD PILIH & BUAT DATABASE INDEXEDDB -->
+      <div class="db-manager-card">
+        <div class="card-section-title">
+          <span>Pilih / Buat Database (IndexedDB)</span>
+          <span class="db-status-tag" id="currentDbTag">DB: db_transaksi</span>
+        </div>
+        <form onsubmit="handleSwitchDatabase(event)" class="db-form-row">
+          <input type="text" id="inputDbName" class="form-input" placeholder="Masukkan Nama DB..." value="db_transaksi" required>
+          <button type="submit" class="btn-submit" style="margin-top:0; padding: 10px 14px;">Buka DB</button>
+          <button type="button" class="btn-secondary" onclick="resetToDefaultDB()">Default DB</button>
+        </form>
+
+        <div style="font-size: 0.75rem; font-weight: 700; color: #64748b; margin-top: 6px;">Daftar Database Tersimpan:</div>
+        <div class="db-table-wrapper">
+          <table class="db-table">
+            <thead>
+              <tr>
+                <th>Nama Database</th>
+                <th style="width: 70px; text-align: center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="dbTableBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 8px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+          <button type="button" class="btn-secondary" style="flex: 1; color: #059669; border-color: #a7f3d0; background-color: #ecfdf5;" onclick="exportToExcel()">Export Excel (.xlsx)</button>
+          <button type="button" class="btn-secondary" style="flex: 1; color: #2563eb; border-color: #bfdbfe; background-color: #eff6ff;" onclick="document.getElementById('importFileExcel').click()">Import Excel</button>
+          <input type="file" id="importFileExcel" accept=".xlsx, .xls" style="display: none;" onchange="importFromExcel(event)">
+        </div>
+      </div>
+
+      <!-- CARD STRUKTUR TABEL INDEXEDDB -->
+      <div class="db-schema-card">
+        <div class="card-section-title">
+          <span>Struktur Tabel IndexedDB Aktif</span>
+          <span style="font-size: 0.7rem; color: #64748b;" id="schemaDbInfo">DB: db_transaksi</span>
+        </div>
+        <div class="schema-table-box">
+          <div class="schema-title">
+            <span>Table Name: transactions</span>
+            <span class="db-status-tag" id="schemaCountBadge">0 Data</span>
+          </div>
+          <div class="schema-columns-list">
+            <span>Kolom:</span>
+            <span class="schema-pill">id (Key)</span>
+            <span class="schema-pill">dateStr</span>
+            <span class="schema-pill new-col">planDateStr</span>
+            <span class="schema-pill">displayDate</span>
+            <span class="schema-pill">wallet</span>
+            <span class="schema-pill">category</span>
+            <span class="schema-pill">note</span>
+            <span class="schema-pill">amount</span>
+            <span class="schema-pill">type</span>
+            <span class="schema-pill">status</span>
+            <span class="schema-pill">status_aktivitas</span>
+            <span class="schema-pill new-col">status_tugas</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD RINGKASAN ASET -->
+      <div class="asset-summary-card" id="assetSummaryCard">
+        <div class="asset-row header-row">
+          <div class="asset-label">Total Aset Ditampilkan</div>
+          <div class="asset-value plus" id="totalDisplayed">Rp 0</div>
+          <div class="empty-col"></div>
+        </div>
+
+        <div id="walletRowsContainer" style="display: flex; flex-direction: column; gap: 8px;"></div>
+
+        <button class="btn-add-wallet" onclick="openWalletModal('add')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Tambah Wallet Baru</span>
+        </button>
+
+        <div class="asset-row footer-row">
+          <div class="asset-label">Total Aset Sebenarnya</div>
+          <div class="asset-value plus" id="totalActual">Rp 0</div>
+          <div class="empty-col"></div>
+        </div>
+      </div>
+
+      <!-- FILTER STATUS TUGAS / AKTIVITAS HYBRID -->
+      <div class="task-filter-bar">
+        <button type="button" class="task-filter-btn active" onclick="switchTaskStatusFilter('all', this)">
+          <span>Semua</span>
+          <span class="task-count-pill" id="countTaskAll">0</span>
+        </button>
+        <button type="button" class="task-filter-btn" onclick="switchTaskStatusFilter('belum', this)">
+          <span>Belum</span>
+          <span class="task-count-pill" id="countTaskBelum">0</span>
+        </button>
+        <button type="button" class="task-filter-btn" onclick="switchTaskStatusFilter('selesai', this)">
+          <span>Selesai</span>
+          <span class="task-count-pill" id="countTaskSelesai">0</span>
+        </button>
+        <button type="button" class="task-filter-btn" onclick="switchTaskStatusFilter('keuangan', this)">
+          <span>Kas Nyata</span>
+          <span class="task-count-pill" id="countTaskKas">0</span>
+        </button>
+      </div>
+
+      <!-- CARD FILTER WAKTU -->
+      <div class="time-filter-card">
+        <div class="filter-tabs">
+          <button class="filter-tab-btn" onclick="switchFilterMode('day', this)">Hari Ini</button>
+          <button class="filter-tab-btn" onclick="switchFilterMode('week', this)">Minggu Ini</button>
+          <button class="filter-tab-btn" onclick="switchFilterMode('month', this)">Bulan Ini</button>
+          <button class="filter-tab-btn" onclick="switchFilterMode('custom', this)">Custom</button>
+          <button class="filter-tab-btn" onclick="switchFilterMode('periode', this)">Periode</button>
+          <button class="filter-tab-btn active" onclick="switchFilterMode('all', this)">Semua</button>
+        </div>
+
+        <div class="slider-wrapper" id="sliderWrapper"></div>
+
+        <div class="filter-status-info">
+          <span>Menampilkan data untuk:</span>
+          <span id="activeFilterLabel">Semua Riwayat Transaksi</span>
+        </div>
+      </div>
+
+      <!-- CONTAINER TRANSAKSI BERDASARKAN KELOMPOK TANGGAL -->
+      <div id="transactionsContainer" style="width: 100%; display: flex; flex-direction: column; gap: 16px;"></div>
+
+    </main>
+  </div>
+
+  <!-- FLOATING BOTTOM NAVBAR -->
+  <nav class="bottom-nav">
+    <button class="nav-item active">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
+      <span>Beranda</span>
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+      <span>Transaksi</span>
+    </button>
+    
+    <button class="nav-btn-add" onclick="openAddTxModal()" title="Tambah Aktivitas / Transaksi">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </button>
+
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"></path></svg>
+      <span>Laporan</span>
+    </button>
+    <button class="nav-item">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"></path></svg>
+      <span>Pengaturan</span>
+    </button>
+  </nav>
+
+  <!-- MODAL DETAIL TRANSAKSI -->
+  <div class="modal-overlay" id="txModal" onclick="closeOnOutside(event)">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title">Rincian Aktivitas & Transaksi</div>
+        <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="detail-item">
+          <div class="detail-label">Status Tugas (status_tugas)</div>
+          <div class="detail-value" id="valStatusTugas"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label" id="labelDateMain">Tanggal & Waktu</div>
+          <div class="detail-value" id="valDate"></div>
+        </div>
+
+        <div class="detail-item" id="rowPlanDate">
+          <div class="detail-label">Tanggal Awal Rencana (planDateStr)</div>
+          <div class="detail-value" style="color: #64748b; font-size: 0.85rem;" id="valPlanDate"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label">Nominal</div>
+          <div class="detail-value amount" id="valAmount"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label">Wallet / Sumber Dana</div>
+          <div class="detail-value" id="valWallet"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label">Status Pembukuan (status_aktivitas)</div>
+          <div class="detail-value" id="valStatusAktivitas"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label">Kategori</div>
+          <div class="detail-value" id="valCategory"></div>
+        </div>
+
+        <div class="detail-item">
+          <div class="detail-label">Catatan Lengkap</div>
+          <div class="detail-value note-box" id="valNote"></div>
+        </div>
+        
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;" id="modalActionContainer">
+          <button type="button" class="btn-submit" style="margin-top: 0; background-color: #059669;" id="btnToggleCompleteModal">Tandai Selesai Sekarang</button>
+          <button type="button" class="btn-edit-blue" id="btnEditTx">Edit Data</button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn-secondary" style="flex: 1; color: #dc2626; border-color: #fecaca; background-color: #fef2f2;" id="btnDeleteTx">Hapus Data</button>
+            <div style="flex: 1;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI SELESAI & REALISASI WALLET -->
+  <div class="modal-overlay" id="completeTaskModal" onclick="closeCompleteTaskOutside(event)">
+    <div class="modal-container" style="max-width: 420px;">
+      <div class="modal-header">
+        <div class="modal-title">Selesaikan Aktivitas / Belanja</div>
+        <button class="modal-close" onclick="closeCompleteTaskModal()">&times;</button>
+      </div>
+      <form onsubmit="confirmCompleteTaskSubmit(event)" class="modal-body">
+        <input type="hidden" id="completeTaskIdInput">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; font-size: 0.82rem; color: #334155;">
+          <div style="font-weight: 700; color: #0f172a; margin-bottom: 2px;" id="completeTaskTitlePreview">-</div>
+          <div style="font-size: 0.72rem; color: #64748b;" id="completeTaskPlanPreview">Rencana awal: -</div>
+        </div>
+
+        <div class="form-group">
+          <label class="detail-label">Nominal Realisasi (Rp) — Isi 0 jika Non-Keuangan</label>
+          <input type="text" id="completeTaskAmountInput" class="form-input" placeholder="0" oninput="formatAmountInput(this)" required>
+        </div>
+
+        <div class="form-group wallet-search-wrapper">
+          <label class="detail-label">Wallet Realisasi (Kosongkan/Aktivitas jika Non-Keuangan)</label>
+          <input type="text" id="completeTaskWalletInput" class="form-input" placeholder="Contoh: Dompet Tunai, BCA Utama, atau Aktivitas" required>
+        </div>
+
+        <div style="font-size: 0.72rem; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 8px 10px;">
+          Waktu transaksi utama akan dicatat saat ini (waktu selesai), sementara tanggal plan awal tetap tersimpan di kolom <b>planDateStr</b>.
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 4px;">
+          <button type="button" class="btn-secondary" style="flex: 1;" onclick="closeCompleteTaskModal()">Batal</button>
+          <button type="submit" class="btn-submit" style="flex: 1; margin-top: 0; background: #059669;">Simpan Selesai</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL WALLET -->
+  <div class="modal-overlay" id="walletModal" onclick="closeWalletOutside(event)">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title" id="walletModalTitle">Tambah Wallet Baru</div>
+        <button class="modal-close" onclick="closeWalletModal()">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <form id="walletForm" onsubmit="handleWalletSubmit(event)">
+          <input type="hidden" id="editWalletOldName" value="">
+          
+          <div class="form-group">
+            <label class="detail-label">Nama Wallet</label>
+            <input type="text" id="walletNameInput" class="form-input" placeholder="Contoh: BCA Utama, Dompet Tunai, OVO" required>
+            <div class="error-msg" id="nameError">Nama wallet sudah digunakan!</div>
+          </div>
+
+          <button type="submit" class="btn-submit" style="margin-top: 16px;">Simpan Wallet</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT TRANSAKSI & AKTIVITAS -->
+  <div class="modal-overlay" id="addTxModal" onclick="closeAddTxOutside(event)">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-title" id="txModalFormTitle">Tambah Aktivitas / Transaksi</div>
+        <button class="modal-close" onclick="closeAddTxModal()">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <form id="addTxForm" onsubmit="handleAddTxSubmit(event)">
+          <input type="hidden" id="txEditIdInput" value="">
+          <input type="hidden" id="txPlanDateHidden" value="">
+          <input type="hidden" id="txStatusTugasInput" value="selesai">
+
+          <!-- PILIHAN STATUS TUGAS (BELUM / SELESAI) -->
+          <div class="form-group">
+            <label class="detail-label">0. Status Aktivitas / Tugas (status_tugas)</label>
+            <div class="task-status-toggle-group">
+              <div class="task-radio-btn" id="btnTaskStatusBelum" onclick="selectTaskStatus('belum')">Belum Selesai (Plan)</div>
+              <div class="task-radio-btn active-selesai" id="btnTaskStatusSelesai" onclick="selectTaskStatus('selesai')">Selesai / Langsung</div>
+            </div>
+          </div>
+          
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">1. Aktivitas / Nama Transaksi</label>
+            <input type="text" id="txTitleInput" class="form-input" placeholder="Contoh: Beli Beras, Servis Motor, Gaji" required>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">2. Jenis Arus / Status Transaksi</label>
+            <select id="txStatusInput" class="form-select" onchange="handleStatusChange(this.value)" required>
+              <option value="pemasukan">Pemasukan (+)</option>
+              <option value="pengeluaran" selected>Pengeluaran (-)</option>
+              <option value="opname">Opname Saldo</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">3. Kategori</label>
+            <select id="txCategoryInput" class="form-select" required>
+              <option value="Belanja Bulanan">Belanja Bulanan</option>
+              <option value="Gaji / Pemasukan">Gaji / Pemasukan</option>
+              <option value="Makan & Minum">Makan & Minum</option>
+              <option value="Transportasi">Transportasi</option>
+              <option value="Tagihan & Utilities">Tagihan & Utilities</option>
+              <option value="Aktivitas / Tugas">Aktivitas / Tugas</option>
+              <option value="Lain-lain">Lain-lain</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label" id="txDatePickerLabel">4. Tanggal & Waktu Selesai (jj:mm:dd)</label>
+            <div class="g-datepicker-box">
+              <div class="g-datepicker-header">
+                <select id="gYearSelect" class="g-year-select" onchange="renderGoogleCalendar()"></select>
+                <div class="g-month-nav">
+                  <button type="button" class="g-nav-btn" onclick="changeMonth(-1)">&lt;</button>
+                  <span id="gMonthTitle" class="g-month-title">Okt</span>
+                  <button type="button" class="g-nav-btn" onclick="changeMonth(1)">&gt;</button>
+                </div>
+              </div>
+
+              <div class="g-calendar-grid" id="gCalendarGrid"></div>
+
+              <div class="clock-trigger-row">
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <span style="font-size: 0.65rem; font-weight: 600; color: #64748b; text-transform: uppercase;">Waktu Terpilih</span>
+                  <div class="clock-display" id="clockDisplayTime">12:00:00</div>
+                </div>
+                <button type="button" class="btn-open-time-popup" onclick="openTimePickerModal()">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                  <span>Ubah Jam</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- INPUT NOMINAL DENGAN PEMISAH RIBUAN OTOMATIS -->
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">5. Nominal / Estimasi (Rp) — Boleh 0 jika hanya tugas</label>
+            <input type="text" id="txAmountInput" class="form-input" placeholder="0" oninput="formatAmountInput(this)" required>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">6. Detail Aktivitas / Catatan</label>
+            <textarea id="txNoteInput" class="form-input" rows="2" placeholder="Catatan opsional..."></textarea>
+          </div>
+
+          <div class="form-group wallet-search-wrapper" style="margin-top: 10px;">
+            <label class="detail-label">7. Wallet (Cari atau Ketik Baru)</label>
+            <input type="text" id="txWalletInput" class="form-input" placeholder="Ketik atau cari nama wallet..." autocomplete="off" oninput="handleWalletInputTyping(this.value)" onfocus="showWalletDropdown()" required>
+            <div id="walletDropdownList" class="wallet-dropdown-list"></div>
+          </div>
+
+          <!-- CHECKBOX STATUS TERCATAT DI PEMBUKUAN (status_aktivitas) -->
+          <div class="form-group" style="margin-top: 10px;">
+            <label class="detail-label">8. Status Pembukuan (status_aktivitas)</label>
+            <label class="checkbox-card-box" for="txStatusAktivitasCheckbox">
+              <input type="checkbox" id="txStatusAktivitasCheckbox" checked onchange="handleStatusAktivitasCheckboxChange(this.checked)">
+              <div class="checkbox-card-text">
+                <span class="checkbox-card-title">Tercatat di pembukuan</span>
+                <span class="checkbox-card-desc">Jika tidak dicentang (atau status tugas <b>Belum Selesai</b>), item masuk ke wallet paten <b>Aktivitas</b> tanpa memengaruhi saldo aset utama.</span>
+              </div>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-submit" id="btnSubmitTxForm" style="margin-top: 16px;">Simpan Data</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPUP KHUSUS UBAH JAM -->
+  <div class="modal-overlay" id="timePickerModal" onclick="closeTimePickerOutside(event)">
+    <div class="modal-container" style="max-width: 380px;">
+      <div class="modal-header">
+        <div class="modal-title">Atur Jam, Menit & Detik</div>
+        <button class="modal-close" onclick="closeTimePickerModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="text-align: center;">
+          <div class="clock-display" id="popupClockPreview" style="display: inline-block; font-size: 1.2rem; padding: 6px 20px;">12:00:00</div>
+        </div>
+        <div class="time-columns-grid">
+          <div class="time-col-box">
+            <div class="time-col-header">Jam (jj)</div>
+            <div class="time-wheel-viewport">
+              <div class="time-wheel-highlight"></div>
+              <div class="time-col-scroll" id="timeColHour"></div>
+            </div>
+          </div>
+          <div class="time-col-box">
+            <div class="time-col-header">Menit (mm)</div>
+            <div class="time-wheel-viewport">
+              <div class="time-wheel-highlight"></div>
+              <div class="time-col-scroll" id="timeColMinute"></div>
+            </div>
+          </div>
+          <div class="time-col-box">
+            <div class="time-col-header">Detik (dd)</div>
+            <div class="time-wheel-viewport">
+              <div class="time-wheel-highlight"></div>
+              <div class="time-col-scroll" id="timeColSecond"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 6px;">
+          <button type="button" class="btn-secondary" style="flex: 1;" onclick="closeTimePickerModal()">Batal</button>
+          <button type="button" class="btn-submit" style="flex: 1; margin-top: 0;" onclick="confirmTimePickerModal()">Terapkan Jam</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let db = null;
+    const DEFAULT_DB_NAME = "db_transaksi";
+    let currentDbName = DEFAULT_DB_NAME;
+    const STORE_TX = "transactions";
+    const PATENT_WALLET_AKTIVITAS = "Aktivitas";
+
+    const nowInit = new Date();
+    const currentYearStr = String(nowInit.getFullYear());
+    const currentMonthIdxStr = String(nowInit.getMonth() + 1).padStart(2, '0');
+    const currentDayStr = String(nowInit.getDate()).padStart(2, '0');
+    const todayDateStr = `${currentYearStr}-${currentMonthIdxStr}-${currentDayStr}`;
+    const monthNamesArr = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+
+    const DEFAULT_INITIAL_TRANSACTIONS = [
+      {
+        id: 1,
+        dateStr: `${todayDateStr} 09:15:00`,
+        planDateStr: `${todayDateStr} 09:15:00`,
+        displayDate: `${nowInit.getDate()} ${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()}, 09:15:00`,
+        wallet: "BCA Utama",
+        category: "Gaji / Pemasukan",
+        note: "Terima transfer gaji bulanan dari perusahaan tepat waktu.",
+        amount: 3500000,
+        type: "plus",
+        status: "pemasukan",
+        status_aktivitas: "tercatat",
+        status_tugas: "selesai"
+      },
+      {
+        id: 2,
+        dateStr: `${todayDateStr} 10:00:00`,
+        planDateStr: `${todayDateStr} 10:00:00`,
+        displayDate: `${nowInit.getDate()} ${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()}, 10:00:00`,
+        wallet: "Dompet Tunai",
+        category: "Opname",
+        note: "Opname Saldo Fisik",
+        amount: 450000,
+        type: "opname",
+        status: "opname",
+        status_aktivitas: "tercatat",
+        status_tugas: "selesai"
+      },
+      {
+        id: 3,
+        dateStr: `${todayDateStr} 11:00:00`,
+        planDateStr: `${todayDateStr} 11:00:00`,
+        displayDate: `${nowInit.getDate()} ${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()}, 11:00:00`,
+        wallet: PATENT_WALLET_AKTIVITAS,
+        category: "Belanja Bulanan",
+        note: "Rencana belanja beras & minyak goreng (belum beli)",
+        amount: 120000,
+        type: "minus",
+        status: "pengeluaran",
+        status_aktivitas: "belum_tercatat",
+        status_tugas: "belum"
+      }
+    ];
+
+    let transactionsData = [];
+    let registeredWallets = [PATENT_WALLET_AKTIVITAS];
+    let walletCheckPreferences = {};
+    let activeTaskStatusFilter = 'all'; // 'all' | 'belum' | 'selesai' | 'keuangan'
+
+    let selectedHour = 12;
+    let selectedMinute = 0;
+    let selectedSecond = 0;
+
+    let tempHour = 12;
+    let tempMinute = 0;
+    let tempSecond = 0;
+
+    function formatDateObjToStr(dObj) {
+      const y = dObj.getFullYear();
+      const m = String(dObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dObj.getDate()).padStart(2, '0');
+      const hh = String(dObj.getHours()).padStart(2, '0');
+      const mm = String(dObj.getMinutes()).padStart(2, '0');
+      const ss = String(dObj.getSeconds()).padStart(2, '0');
+      return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+    }
+
+    function formatDateObjToDisplay(dObj) {
+      const hh = String(dObj.getHours()).padStart(2, '0');
+      const mm = String(dObj.getMinutes()).padStart(2, '0');
+      const ss = String(dObj.getSeconds()).padStart(2, '0');
+      return `${dObj.getDate()} ${monthNamesArr[dObj.getMonth()]} ${dObj.getFullYear()}, ${hh}:${mm}:${ss}`;
+    }
+
+    function formatDateStrToDisplay(dateStr) {
+      if (!dateStr) return '-';
+      const dObj = new Date(dateStr.replace(/-/g, '/'));
+      if (isNaN(dObj.getTime())) return dateStr;
+      return formatDateObjToDisplay(dObj);
+    }
+
+    function ensurePatentWalletAktivitas() {
+      const hasAktivitas = registeredWallets.some(w => w.toLowerCase() === PATENT_WALLET_AKTIVITAS.toLowerCase());
+      if (!hasAktivitas) {
+        registeredWallets.unshift(PATENT_WALLET_AKTIVITAS);
+      } else {
+        registeredWallets = registeredWallets.filter(w => w.toLowerCase() !== PATENT_WALLET_AKTIVITAS.toLowerCase());
+        registeredWallets.unshift(PATENT_WALLET_AKTIVITAS);
+      }
+      if (walletCheckPreferences[PATENT_WALLET_AKTIVITAS] === undefined) {
+        walletCheckPreferences[PATENT_WALLET_AKTIVITAS] = true;
+      }
+    }
+
+    function isPatentAktivitasWallet(walletName) {
+      return String(walletName || '').trim().toLowerCase() === PATENT_WALLET_AKTIVITAS.toLowerCase();
+    }
+
+    function formatAmountInput(input) {
+      let value = input.value.replace(/\D/g, '');
+      if (value !== '') {
+        input.value = Number(value).toLocaleString('id-ID');
+      } else {
+        input.value = '';
+      }
+    }
+
+    function getStoredDbList() {
+      const list = localStorage.getItem('catatku_db_list');
+      if (!list) {
+        const initial = [DEFAULT_DB_NAME];
+        localStorage.setItem('catatku_db_list', JSON.stringify(initial));
+        return initial;
+      }
+      return JSON.parse(list);
+    }
+
+    function addDbToList(dbName) {
+      let list = getStoredDbList();
+      if (!list.includes(dbName)) {
+        list.push(dbName);
+        localStorage.setItem('catatku_db_list', JSON.stringify(list));
+      }
+      renderDbTable();
+    }
+
+    function removeDbFromList(dbName) {
+      let list = getStoredDbList();
+      list = list.filter(name => name !== dbName);
+      localStorage.setItem('catatku_db_list', JSON.stringify(list));
+      renderDbTable();
+    }
+
+    function updateDbInList(oldName, newName) {
+      let list = getStoredDbList();
+      const index = list.indexOf(oldName);
+      if (index !== -1) {
+        list[index] = newName;
+        localStorage.setItem('catatku_db_list', JSON.stringify(list));
+      }
+      renderDbTable();
+    }
+
+    function renderDbTable() {
+      const tbody = document.getElementById('dbTableBody');
+      tbody.innerHTML = '';
+      const list = getStoredDbList();
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: #94a3b8;">Belum ada database.</td></tr>`;
+        return;
+      }
+
+      list.forEach(dbName => {
+        const tr = document.createElement('tr');
+        const isActive = dbName === currentDbName;
+        tr.innerHTML = `
+          <td>
+            <span style="font-weight: ${isActive ? '700' : '500'}; color: ${isActive ? '#2563eb' : '#334155'}; cursor: pointer;" onclick="openDatabase('${dbName}')" title="Klik untuk buka DB">
+              ${dbName} ${isActive ? '(Aktif)' : ''}
+            </span>
+          </td>
+          <td style="text-align: center;">
+            <div class="wallet-actions" style="justify-content: center;">
+              <button class="btn-icon-action" onclick="promptRenameDb('${dbName}')" title="Edit Nama DB">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+              </button>
+              <button class="btn-icon-action delete" onclick="deleteDatabase('${dbName}')" title="Hapus DB">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"></path></svg>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /* --- EXPORT & IMPORT EXCEL (.XLSX) --- */
+    function exportToExcel() {
+      if (transactionsData.length === 0) {
+        alert("Tidak ada data transaksi untuk diexport!");
+        return;
+      }
+
+      const exportRows = transactionsData.map(tx => ({
+        ID: tx.id,
+        TanggalWaktu: tx.dateStr,
+        TanggalPlanAwal: tx.planDateStr || tx.dateStr,
+        TanggalTampilan: tx.displayDate,
+        Wallet: tx.wallet,
+        Kategori: tx.category,
+        Status: tx.status,
+        StatusAktivitas: tx.status_aktivitas || (isPatentAktivitasWallet(tx.wallet) ? 'belum_tercatat' : 'tercatat'),
+        StatusTugas: tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai'),
+        Tipe: tx.type,
+        Nominal: tx.amount,
+        Catatan: tx.note
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportRows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Transactions");
+
+      const nowExp = new Date();
+      const timestampStr = `${nowExp.getFullYear()}${String(nowExp.getMonth() + 1).padStart(2, '0')}${String(nowExp.getDate()).padStart(2, '0')}_${String(nowExp.getHours()).padStart(2, '0')}${String(nowExp.getMinutes()).padStart(2, '0')}${String(nowExp.getSeconds()).padStart(2, '0')}`;
+
+      XLSX.writeFile(workbook, `${currentDbName}_backup_${timestampStr}.xlsx`);
+    }
+
+    function importFromExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const json = XLSX.utils.sheet_to_json(worksheet);
+
+          if (json.length === 0) {
+            alert("File Excel kosong atau format tidak sesuai!");
+            return;
+          }
+
+          const importedTransactions = json.map(row => {
+            const walletVal = String(row.Wallet || 'Umum').trim();
+            const rawStatusAkt = row.StatusAktivitas || row.status_aktivitas;
+            const statusAktVal = rawStatusAkt
+              ? String(rawStatusAkt).trim()
+              : (isPatentAktivitasWallet(walletVal) ? 'belum_tercatat' : 'tercatat');
+
+            const rawStatusTugas = row.StatusTugas || row.status_tugas;
+            const statusTugasVal = rawStatusTugas
+              ? String(rawStatusTugas).trim()
+              : (isPatentAktivitasWallet(walletVal) ? 'belum' : 'selesai');
+
+            const dateStrVal = String(row.TanggalWaktu || '');
+            const planDateStrVal = String(row.TanggalPlanAwal || row.planDateStr || dateStrVal);
+
+            return {
+              id: Number(row.ID) || Date.now() + Math.floor(Math.random() * 1000),
+              dateStr: dateStrVal,
+              planDateStr: planDateStrVal,
+              displayDate: String(row.TanggalTampilan || ''),
+              wallet: walletVal,
+              category: String(row.Kategori || 'Lain-lain'),
+              status: String(row.Status || 'pengeluaran'),
+              status_aktivitas: statusAktVal,
+              status_tugas: statusTugasVal,
+              type: String(row.Tipe || 'minus'),
+              amount: Number(row.Nominal) || 0,
+              note: String(row.Catatan || '')
+            };
+          });
+
+          const tx = db.transaction(STORE_TX, "readwrite");
+          const store = tx.objectStore(STORE_TX);
+          importedTransactions.forEach(item => store.put(item));
+
+          tx.oncomplete = function() {
+            recalculateAndSyncSelisihRecords();
+            loadDataFromIDB();
+            alert(`Berhasil mengimport ${importedTransactions.length} data ke database "${currentDbName}"!`);
+          };
+
+          tx.onerror = function(err) {
+            console.error("Import error:", err);
+            alert("Terjadi kesalahan saat menyimpan data import ke IndexedDB.");
+          };
+
+        } catch (err) {
+          console.error(err);
+          alert("Gagal membaca file Excel. Pastikan format file benar.");
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function openDatabase(dbName) {
+      if (db) db.close();
+
+      currentDbName = dbName;
+      document.getElementById('currentDbTag').innerText = "DB: " + currentDbName;
+      document.getElementById('schemaDbInfo').innerText = "DB: " + currentDbName;
+      document.getElementById('inputDbName').value = currentDbName;
+      addDbToList(dbName);
+
+      const savedPref = localStorage.getItem('wallet_pref_' + currentDbName);
+      walletCheckPreferences = savedPref ? JSON.parse(savedPref) : {};
+
+      const savedWallets = localStorage.getItem('wallet_list_' + currentDbName);
+      registeredWallets = savedWallets ? JSON.parse(savedWallets) : [PATENT_WALLET_AKTIVITAS];
+      ensurePatentWalletAktivitas();
+
+      const request = indexedDB.open(dbName, 3);
+
+      request.onupgradeneeded = function(e) {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains(STORE_TX)) {
+          database.createObjectStore(STORE_TX, { keyPath: "id" });
+        }
+      };
+
+      request.onsuccess = function(e) {
+        db = e.target.result;
+        loadDataFromIDB();
+      };
+
+      request.onerror = function(e) {
+        console.error("IndexedDB error:", e.target.error);
+      };
+    }
+
+    function handleSwitchDatabase(e) {
+      e.preventDefault();
+      const newDbName = document.getElementById('inputDbName').value.trim();
+      if (newDbName) openDatabase(newDbName);
+    }
+
+    function resetToDefaultDB() {
+      openDatabase(DEFAULT_DB_NAME);
+    }
+
+    function promptRenameDb(oldName) {
+      const newName = prompt(`Ubah nama database "${oldName}" menjadi:`, oldName);
+      if (!newName || newName.trim() === "" || newName.trim() === oldName) return;
+
+      const trimmedNewName = newName.trim();
+      const list = getStoredDbList();
+      if (list.includes(trimmedNewName)) {
+        alert("Nama database tersebut sudah ada!");
+        return;
+      }
+
+      const openReq = indexedDB.open(oldName, 3);
+      openReq.onsuccess = function(e) {
+        const oldDb = e.target.result;
+        const tx = oldDb.transaction([STORE_TX], "readonly");
+        const reqTx = tx.objectStore(STORE_TX).getAll();
+
+        tx.oncomplete = function() {
+          const oldTransactions = reqTx.result;
+          oldDb.close();
+
+          const newOpenReq = indexedDB.open(trimmedNewName, 3);
+          newOpenReq.onupgradeneeded = function(ev) {
+            const newDb = ev.target.result;
+            if (!newDb.objectStoreNames.contains(STORE_TX)) newDb.createObjectStore(STORE_TX, { keyPath: "id" });
+          };
+
+          newOpenReq.onsuccess = function(ev) {
+            const newDb = ev.target.result;
+            const writeTx = newDb.transaction([STORE_TX], "readwrite");
+            const storeTx = writeTx.objectStore(STORE_TX);
+
+            oldTransactions.forEach(item => storeTx.put(item));
+
+            writeTx.oncomplete = function() {
+              newDb.close();
+              indexedDB.deleteDatabase(oldName);
+
+              const oldPref = localStorage.getItem('wallet_pref_' + oldName);
+              if (oldPref) {
+                localStorage.setItem('wallet_pref_' + trimmedNewName, oldPref);
+                localStorage.removeItem('wallet_pref_' + oldName);
+              }
+
+              const oldWList = localStorage.getItem('wallet_list_' + oldName);
+              if (oldWList) {
+                localStorage.setItem('wallet_list_' + trimmedNewName, oldWList);
+                localStorage.removeItem('wallet_list_' + oldName);
+              }
+
+              updateDbInList(oldName, trimmedNewName);
+              openDatabase(trimmedNewName);
+            };
+          };
+        };
+      };
+    }
+
+    function deleteDatabase(dbName) {
+      if (confirm(`Yakin ingin menghapus database "${dbName}" beserta seluruh isinya?`)) {
+        const req = indexedDB.deleteDatabase(dbName);
+        req.onsuccess = function() {
+          localStorage.removeItem('wallet_pref_' + dbName);
+          localStorage.removeItem('wallet_list_' + dbName);
+          removeDbFromList(dbName);
+          if (currentDbName === dbName) resetToDefaultDB();
+        };
+      }
+    }
+
+    /* --- RECALCULATE & SYNC SELISIH RECORD OTOMATIS KE INDEXEDDB --- */
+    function recalculateAndSyncSelisihRecords() {
+      if (!db) return;
+
+      // Migrasi & normalisasi otomatis untuk kompatibilitas 100% data lama
+      transactionsData.forEach(item => {
+        if (!item.status_aktivitas) {
+          item.status_aktivitas = isPatentAktivitasWallet(item.wallet) ? 'belum_tercatat' : 'tercatat';
+        }
+        if (!item.status_tugas) {
+          item.status_tugas = isPatentAktivitasWallet(item.wallet) ? 'belum' : 'selesai';
+        }
+        if (!item.planDateStr) {
+          item.planDateStr = item.dateStr;
+        }
+      });
+
+      const nonSelisih = transactionsData.filter(t => t.status !== 'selisih_record');
+      const sortedNonSelisih = [...nonSelisih].sort((a, b) => new Date(a.dateStr.replace(/-/g, '/')) - new Date(b.dateStr.replace(/-/g, '/')));
+
+      let updatedList = [];
+      let walletRunningAmounts = {};
+
+      let indexTx = 0;
+      while (indexTx < sortedNonSelisih.length) {
+        const currentTx = sortedNonSelisih[indexTx];
+        const wName = currentTx.wallet;
+
+        if (walletRunningAmounts[wName] === undefined) {
+          walletRunningAmounts[wName] = 0;
+        }
+
+        if (currentTx.status === 'opname') {
+          let saldoBukuSebelumnya = walletRunningAmounts[wName];
+          let nilaiOpnameFisik = currentTx.amount;
+          let selisihNominal = nilaiOpnameFisik - saldoBukuSebelumnya;
+
+          if (selisihNominal !== 0) {
+            let opnameDateObj = new Date(currentTx.dateStr.replace(/-/g, '/'));
+            opnameDateObj.setSeconds(opnameDateObj.getSeconds() - 1);
+
+            let selisihDateStr = formatDateObjToStr(opnameDateObj);
+            let selisihDisplayDate = formatDateObjToDisplay(opnameDateObj);
+            let selisihType = selisihNominal >= 0 ? 'plus' : 'minus';
+
+            let selisihRecord = {
+              id: currentTx.id - 1,
+              dateStr: selisihDateStr,
+              planDateStr: selisihDateStr,
+              displayDate: selisihDisplayDate,
+              wallet: wName,
+              category: "Opname",
+              note: `Selisih belum tercatat`,
+              amount: Math.abs(selisihNominal),
+              type: selisihType,
+              status: 'selisih_record',
+              status_aktivitas: currentTx.status_aktivitas || 'tercatat',
+              status_tugas: 'selesai',
+              parentOpnameId: currentTx.id
+            };
+
+            updatedList.push(selisihRecord);
+            walletRunningAmounts[wName] += selisihNominal;
+          }
+
+          updatedList.push(currentTx);
+          walletRunningAmounts[wName] = currentTx.amount;
+
+        } else {
+          if (currentTx.status === 'pemasukan') {
+            walletRunningAmounts[wName] += currentTx.amount;
+          } else if (currentTx.status === 'pengeluaran') {
+            walletRunningAmounts[wName] -= currentTx.amount;
+          }
+          updatedList.push(currentTx);
+        }
+
+        indexTx++;
+      }
+
+      transactionsData = updatedList;
+
+      const tx = db.transaction(STORE_TX, "readwrite");
+      const store = tx.objectStore(STORE_TX);
+      store.clear();
+      transactionsData.forEach(item => store.put(item));
+
+      tx.oncomplete = function() {
+        document.getElementById('schemaCountBadge').innerText = transactionsData.length + " Data";
+        updateTaskFilterCounts();
+        renderWallets();
+        renderTransactions();
+        renderDbTable();
+      };
+    }
+
+    function updateTaskFilterCounts() {
+      const totalAll = transactionsData.length;
+      const totalBelum = transactionsData.filter(t => (t.status_tugas || 'selesai') === 'belum').length;
+      const totalSelesai = transactionsData.filter(t => (t.status_tugas || 'selesai') === 'selesai').length;
+      const totalKas = transactionsData.filter(t => !isPatentAktivitasWallet(t.wallet)).length;
+
+      document.getElementById('countTaskAll').innerText = totalAll;
+      document.getElementById('countTaskBelum').innerText = totalBelum;
+      document.getElementById('countTaskSelesai').innerText = totalSelesai;
+      document.getElementById('countTaskKas').innerText = totalKas;
+    }
+
+    function switchTaskStatusFilter(filterKey, btnEl) {
+      activeTaskStatusFilter = filterKey;
+      document.querySelectorAll('.task-filter-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      renderTransactions();
+    }
+
+    function loadDataFromIDB() {
+      if (!db) return;
+
+      const tx = db.transaction([STORE_TX], "readonly");
+      const storeTx = tx.objectStore(STORE_TX);
+      const reqTx = storeTx.getAll();
+
+      tx.oncomplete = function() {
+        transactionsData = reqTx.result;
+
+        if (transactionsData.length === 0 && currentDbName === DEFAULT_DB_NAME) {
+          transactionsData = JSON.parse(JSON.stringify(DEFAULT_INITIAL_TRANSACTIONS));
+
+          const saveTx = db.transaction(STORE_TX, "readwrite");
+          const writeTxStore = saveTx.objectStore(STORE_TX);
+          transactionsData.forEach(item => writeTxStore.put(item));
+        }
+
+        ensurePatentWalletAktivitas();
+
+        transactionsData.forEach(tx => {
+          if (tx.wallet && !registeredWallets.some(w => w.toLowerCase() === tx.wallet.toLowerCase())) {
+            registeredWallets.push(tx.wallet);
+          }
+        });
+        localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+
+        recalculateAndSyncSelisihRecords();
+      };
+    }
+
+    function saveTransactionToIDB(newTx) {
+      if (!db) return;
+      const tx = db.transaction(STORE_TX, "readwrite");
+      tx.objectStore(STORE_TX).put(newTx);
+    }
+
+    function deleteTransactionFromIDB(txId) {
+      if (!db) return;
+      const tx = db.transaction(STORE_TX, "readwrite");
+      tx.objectStore(STORE_TX).delete(txId);
+    }
+
+    function getDynamicWallets() {
+      ensurePatentWalletAktivitas();
+      const walletMap = {};
+
+      registeredWallets.forEach(wName => {
+        const isChecked = walletCheckPreferences[wName] !== undefined ? walletCheckPreferences[wName] : true;
+        walletMap[wName] = {
+          name: wName,
+          amount: 0,
+          checked: isChecked,
+          isPatent: isPatentAktivitasWallet(wName)
+        };
+      });
+
+      const sortedTx = [...transactionsData].sort((a, b) => new Date(a.dateStr.replace(/-/g, '/')) - new Date(b.dateStr.replace(/-/g, '/')));
+
+      sortedTx.forEach(tx => {
+        const wName = isPatentAktivitasWallet(tx.wallet) ? PATENT_WALLET_AKTIVITAS : tx.wallet.trim();
+        if (!wName) return;
+
+        if (!walletMap[wName]) {
+          const isChecked = walletCheckPreferences[wName] !== undefined ? walletCheckPreferences[wName] : true;
+          walletMap[wName] = {
+            name: wName,
+            amount: 0,
+            checked: isChecked,
+            isPatent: isPatentAktivitasWallet(wName)
+          };
+          if (!registeredWallets.includes(wName)) {
+            registeredWallets.push(wName);
+          }
+        }
+
+        if (tx.status === 'opname') {
+          walletMap[wName].amount = tx.amount;
+        } else if (tx.status === 'pemasukan' || (tx.status === 'selisih_record' && tx.type === 'plus')) {
+          walletMap[wName].amount += tx.amount;
+        } else if (tx.status === 'pengeluaran' || (tx.status === 'selisih_record' && tx.type === 'minus')) {
+          walletMap[wName].amount -= tx.amount;
+        }
+      });
+
+      return Object.values(walletMap);
+    }
+
+    let customState = { year: currentYearStr, month: monthNamesArr[nowInit.getMonth()], day: currentDayStr };
+    let periodeState = {
+      start: { year: currentYearStr, month: monthNamesArr[nowInit.getMonth()], day: "01" },
+      end:   { year: currentYearStr, month: monthNamesArr[nowInit.getMonth()], day: currentDayStr }
+    };
+    let currentMode = 'all'; 
+    let activeFilterDate = "all";
+
+    let gCalendarState = {
+      year: nowInit.getFullYear(),
+      month: nowInit.getMonth(),
+      selectedDay: nowInit.getDate()
+    };
+
+    const dayNamesShort = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+    const daysIndo = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      openDatabase(DEFAULT_DB_NAME);
+      renderSliders('all');
+
+      document.addEventListener('click', function(e) {
+        const wrapper = document.querySelector('.wallet-search-wrapper');
+        const dropdown = document.getElementById('walletDropdownList');
+        if (wrapper && !wrapper.contains(e.target)) {
+          if (dropdown) dropdown.style.display = 'none';
+        }
+      });
+    });
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarOverlay').classList.toggle('open');
+    }
+
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarOverlay').classList.remove('open');
+    }
+
+    function renderWallets() {
+      const container = document.getElementById('walletRowsContainer');
+      container.innerHTML = '';
+
+      const walletsData = getDynamicWallets();
+
+      walletsData.forEach((wallet) => {
+        const isNegative = wallet.amount < 0;
+        const formattedAmount = (isNegative ? '- Rp ' : 'Rp ') + Math.abs(wallet.amount).toLocaleString('id-ID');
+        const amountClass = wallet.isPatent ? 'neutral' : (wallet.amount >= 0 ? 'plus' : 'minus');
+
+        const actionsHtml = wallet.isPatent
+          ? `<span class="patent-badge" title="Wallet Paten untuk rencana aktivitas & catatan sementara">Paten</span>`
+          : `<div class="wallet-actions">
+              <button class="btn-icon-action" onclick="openWalletModal('edit', '${wallet.name}')" title="Edit Nama Wallet">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+              </button>
+              <button class="btn-icon-action delete" onclick="deleteWallet('${wallet.name}')" title="Hapus Wallet">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"></path></svg>
+              </button>
+            </div>`;
+
+        const row = document.createElement('div');
+        row.className = 'asset-row';
+        row.innerHTML = `
+          <div class="asset-label">
+            <span style="font-weight: ${wallet.isPatent ? '700' : '500'}; color: ${wallet.isPatent ? '#0f172a' : '#475569'};">${wallet.name}</span>
+            ${actionsHtml}
+          </div>
+          <div class="asset-value ${amountClass}">${formattedAmount}</div>
+          <input type="checkbox" class="wallet-checkbox" ${wallet.checked ? 'checked' : ''} onchange="toggleWalletCheck('${wallet.name}', this.checked)">
+        `;
+        container.appendChild(row);
+      });
+
+      calculateAssets();
+    }
+
+    function toggleWalletCheck(walletName, isChecked) {
+      walletCheckPreferences[walletName] = isChecked;
+      localStorage.setItem('wallet_pref_' + currentDbName, JSON.stringify(walletCheckPreferences));
+      calculateAssets();
+      renderTransactions();
+    }
+
+    function formatIDR(val) {
+      const isNegative = val < 0;
+      const absVal = Math.abs(val);
+      const formatted = 'Rp ' + absVal.toLocaleString('id-ID');
+      return isNegative ? '- ' + formatted : formatted;
+    }
+
+    function calculateAssets() {
+      let totalDisplayed = 0;
+      let totalActual = 0;
+
+      const walletsData = getDynamicWallets();
+
+      walletsData.forEach(wallet => {
+        if (wallet.isPatent) return;
+        totalActual += wallet.amount;
+        if (wallet.checked) {
+          totalDisplayed += wallet.amount;
+        }
+      });
+
+      const dispEl = document.getElementById('totalDisplayed');
+      dispEl.innerText = formatIDR(totalDisplayed);
+      dispEl.className = 'asset-value ' + (totalDisplayed >= 0 ? 'plus' : 'minus');
+
+      const actEl = document.getElementById('totalActual');
+      actEl.innerText = formatIDR(totalActual);
+      actEl.className = 'asset-value ' + (totalActual >= 0 ? 'plus' : 'minus');
+    }
+
+    function switchFilterMode(mode, btnElement) {
+      currentMode = mode;
+      document.querySelectorAll('.filter-tab-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+      renderSliders(mode);
+      renderTransactions();
+    }
+
+    function renderSliders(mode) {
+      const wrapper = document.getElementById('sliderWrapper');
+      const infoLabel = document.getElementById('activeFilterLabel');
+      wrapper.innerHTML = '';
+
+      if (mode === 'day') {
+        infoLabel.innerText = `${nowInit.getDate()} ${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()} (Hari Ini)`;
+        activeFilterDate = todayDateStr;
+        wrapper.appendChild(createSingleSlider([{ label: "Hari Ini", active: true, date: todayDateStr }]));
+      } else if (mode === 'week') {
+        infoLabel.innerText = "Minggu Ini";
+        activeFilterDate = "week-4";
+        wrapper.appendChild(createSingleSlider([{ label: "Minggu Ini", active: true, date: "week-4" }]));
+      } else if (mode === 'month') {
+        infoLabel.innerText = `${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()}`;
+        activeFilterDate = `${currentYearStr}-${currentMonthIdxStr}`;
+        wrapper.appendChild(createSingleSlider([{ label: `${monthNamesArr[nowInit.getMonth()]} ${nowInit.getFullYear()}`, active: true, date: `${currentYearStr}-${currentMonthIdxStr}` }]));
+      } else if (mode === 'custom') {
+        buildCustomSliders(wrapper);
+      } else if (mode === 'periode') {
+        buildPeriodeSliders(wrapper);
+      } else if (mode === 'all') {
+        infoLabel.innerText = "Semua Riwayat Transaksi";
+        activeFilterDate = "all";
+        const emptyNotice = document.createElement('div');
+        emptyNotice.style.fontSize = '0.75rem';
+        emptyNotice.style.color = '#94a3b8';
+        emptyNotice.style.textAlign = 'center';
+        emptyNotice.style.padding = '6px 0';
+        emptyNotice.innerText = 'Menampilkan seluruh transaksi & aktivitas dari semua tanggal secara default.';
+        wrapper.appendChild(emptyNotice);
+      }
+    }
+
+    function buildCustomSliders(wrapper) {
+      wrapper.innerHTML = '';
+      updateCustomInfo();
+
+      const years = ["2024", "2025", "2026", "2027", "2028"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+
+      wrapper.appendChild(createSliderGroup("Tahun", years, customState.year, (val) => {
+        customState.year = val;
+        validateDayState(customState);
+        buildCustomSliders(wrapper);
+        renderTransactions();
+      }));
+
+      wrapper.appendChild(createSliderGroup("Bulan", months, customState.month, (val) => {
+        customState.month = val;
+        validateDayState(customState);
+        buildCustomSliders(wrapper);
+        renderTransactions();
+      }));
+
+      const maxDays = getMaxDaysInMonth(customState.month, parseInt(customState.year));
+      const days = Array.from({length: maxDays}, (_, i) => String(i + 1).padStart(2, '0'));
+      
+      wrapper.appendChild(createSliderGroup("Tanggal", days, customState.day, (val) => {
+        customState.day = val;
+        updateCustomInfo();
+        renderTransactions();
+      }));
+    }
+
+    function buildPeriodeSliders(wrapper) {
+      wrapper.innerHTML = '';
+      updatePeriodeInfo();
+
+      const years = ["2024", "2025", "2026", "2027", "2028"];
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
+
+      const startTitle = document.createElement('div');
+      startTitle.className = 'slider-section-title';
+      startTitle.innerText = 'DARI TANGGAL:';
+      wrapper.appendChild(startTitle);
+
+      wrapper.appendChild(createSliderGroup("Tahun", years, periodeState.start.year, (val) => {
+        periodeState.start.year = val;
+        validateDayState(periodeState.start);
+        buildPeriodeSliders(wrapper);
+        renderTransactions();
+      }));
+
+      wrapper.appendChild(createSliderGroup("Bulan", months, periodeState.start.month, (val) => {
+        periodeState.start.month = val;
+        validateDayState(periodeState.start);
+        buildPeriodeSliders(wrapper);
+        renderTransactions();
+      }));
+
+      const maxDaysStart = getMaxDaysInMonth(periodeState.start.month, parseInt(periodeState.start.year));
+      const daysStart = Array.from({length: maxDaysStart}, (_, i) => String(i + 1).padStart(2, '0'));
+
+      wrapper.appendChild(createSliderGroup("Tanggal", daysStart, periodeState.start.day, (val) => {
+        periodeState.start.day = val;
+        updatePeriodeInfo();
+        renderTransactions();
+      }));
+
+      const endTitle = document.createElement('div');
+      endTitle.className = 'slider-section-title';
+      endTitle.style.marginTop = '8px';
+      endTitle.innerText = 'SAMPAI TANGGAL:';
+      wrapper.appendChild(endTitle);
+
+      wrapper.appendChild(createSliderGroup("Tahun", years, periodeState.end.year, (val) => {
+        periodeState.end.year = val;
+        validateDayState(periodeState.end);
+        buildPeriodeSliders(wrapper);
+        renderTransactions();
+      }));
+
+      wrapper.appendChild(createSliderGroup("Bulan", months, periodeState.end.month, (val) => {
+        periodeState.end.month = val;
+        validateDayState(periodeState.end);
+        buildPeriodeSliders(wrapper);
+        renderTransactions();
+      }));
+
+      const maxDaysEnd = getMaxDaysInMonth(periodeState.end.month, parseInt(periodeState.end.year));
+      const daysEnd = Array.from({length: maxDaysEnd}, (_, i) => String(i + 1).padStart(2, '0'));
+
+      wrapper.appendChild(createSliderGroup("Tanggal", daysEnd, periodeState.end.day, (val) => {
+        periodeState.end.day = val;
+        updatePeriodeInfo();
+        renderTransactions();
+      }));
+    }
+
+    function getMaxDaysInMonth(month, year) {
+      if (["Apr", "Jun", "Sep", "Nov"].includes(month)) return 30;
+      if (month === "Feb") {
+        const isLeap = (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        return isLeap ? 29 : 28;
+      }
+      return 31;
+    }
+
+    function validateDayState(stateObj) {
+      const maxDays = getMaxDaysInMonth(stateObj.month, parseInt(stateObj.year));
+      if (parseInt(stateObj.day) > maxDays) {
+        stateObj.day = String(maxDays).padStart(2, '0');
+      }
+    }
+
+    function createSingleSlider(items) {
+      const container = document.createElement('div');
+      container.className = 'slider-container';
+
+      items.forEach(item => {
+        const pill = document.createElement('div');
+        pill.className = 'slider-pill ' + (item.active ? 'active' : '');
+        pill.innerText = item.label;
+        pill.onclick = () => {
+          container.querySelectorAll('.slider-pill').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          document.getElementById('activeFilterLabel').innerText = item.label;
+          activeFilterDate = item.date;
+          renderTransactions();
+        };
+        container.appendChild(pill);
+      });
+
+      return container;
+    }
+
+    function createSliderGroup(title, options, activeValue, onChangeCallback) {
+      const group = document.createElement('div');
+      group.className = 'slider-group';
+
+      const label = document.createElement('div');
+      label.className = 'slider-group-label';
+      label.innerText = title;
+
+      const container = document.createElement('div');
+      container.className = 'slider-container';
+
+      options.forEach(opt => {
+        const pill = document.createElement('div');
+        pill.className = 'slider-pill ' + (opt === activeValue ? 'active' : '');
+        pill.innerText = opt;
+        pill.onclick = () => {
+          container.querySelectorAll('.slider-pill').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          onChangeCallback(opt);
+        };
+        container.appendChild(pill);
+      });
+
+      group.appendChild(label);
+      group.appendChild(container);
+      return group;
+    }
+
+    function updateCustomInfo() {
+      const mIdx = monthNamesArr.indexOf(customState.month) + 1;
+      const mStr = String(mIdx).padStart(2, '0');
+      activeFilterDate = `${customState.year}-${mStr}-${customState.day}`;
+      document.getElementById('activeFilterLabel').innerText = `${customState.day} ${customState.month} ${customState.year}`;
+    }
+
+    function updatePeriodeInfo() {
+      const s = periodeState.start;
+      const e = periodeState.end;
+      document.getElementById('activeFilterLabel').innerText = `${s.day} ${s.month} ${s.year} s.d. ${e.day} ${e.month} ${e.year}`;
+    }
+
+    /* --- AKSI CEPAT CENTANG SELESAI / BELUM --- */
+    function handleQuickToggleTask(event, txId) {
+      event.stopPropagation();
+      const tx = transactionsData.find(t => t.id === txId);
+      if (!tx || tx.status === 'selisih_record') return;
+
+      const currentTugas = tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai');
+
+      if (currentTugas === 'belum') {
+        // Buka modal konfirmasi selesai agar bisa pilih wallet realisasi & nominal akhir
+        openCompleteTaskModal(tx);
+      } else {
+        // Jika ingin mengembalikan status selesai -> belum selesai
+        if (confirm(`Kembalikan "${tx.note}" menjadi BELUM SELESAI?`)) {
+          tx.status_tugas = 'belum';
+          // Jika sedang berada di wallet nyata & nominal > 0, tawarkan pindah kembali ke wallet Aktivitas
+          if (!isPatentAktivitasWallet(tx.wallet)) {
+            if (confirm(`Pindahkan item ini kembali ke wallet paten "Aktivitas" agar tidak memotong/menambah saldo "${tx.wallet}" sebelum selesai?`)) {
+              tx.wallet = PATENT_WALLET_AKTIVITAS;
+              tx.status_aktivitas = 'belum_tercatat';
+            }
+          }
+          saveTransactionToIDB(tx);
+          recalculateAndSyncSelisihRecords();
+        }
+      }
+    }
+
+    function openCompleteTaskModal(tx) {
+      document.getElementById('completeTaskIdInput').value = tx.id;
+      document.getElementById('completeTaskTitlePreview').innerText = tx.note;
+      const planStr = tx.planDateStr || tx.dateStr;
+      document.getElementById('completeTaskPlanPreview').innerText = `Rencana awal (planDateStr): ${formatDateStrToDisplay(planStr)}`;
+      document.getElementById('completeTaskAmountInput').value = tx.amount ? tx.amount.toLocaleString('id-ID') : '0';
+
+      // Default wallet realisasi: jika nominal > 0 dan masih di Aktivitas, arahkan ke wallet nyata pertama jika ada
+      const realWallets = getDynamicWallets().filter(w => !w.isPatent);
+      if (tx.amount > 0 && isPatentAktivitasWallet(tx.wallet) && realWallets.length > 0) {
+        document.getElementById('completeTaskWalletInput').value = realWallets[0].name;
+      } else {
+        document.getElementById('completeTaskWalletInput').value = tx.wallet || PATENT_WALLET_AKTIVITAS;
+      }
+
+      document.getElementById('completeTaskModal').classList.add('active');
+    }
+
+    function closeCompleteTaskModal() {
+      document.getElementById('completeTaskModal').classList.remove('active');
+    }
+
+    function closeCompleteTaskOutside(event) {
+      if (event.target === document.getElementById('completeTaskModal')) {
+        closeCompleteTaskModal();
+      }
+    }
+
+    function confirmCompleteTaskSubmit(e) {
+      e.preventDefault();
+      const txId = Number(document.getElementById('completeTaskIdInput').value);
+      const tx = transactionsData.find(t => t.id === txId);
+      if (!tx) return;
+
+      const rawAmount = document.getElementById('completeTaskAmountInput').value.replace(/\./g, '');
+      const finalAmount = parseFloat(rawAmount) || 0;
+      let targetWallet = document.getElementById('completeTaskWalletInput').value.trim() || PATENT_WALLET_AKTIVITAS;
+
+      if (finalAmount === 0 && !isPatentAktivitasWallet(targetWallet)) {
+        targetWallet = PATENT_WALLET_AKTIVITAS;
+      }
+
+      const nowDone = new Date();
+      // Simpan planDateStr awal jika belum tersimpan
+      if (!tx.planDateStr) {
+        tx.planDateStr = tx.dateStr;
+      }
+
+      // Update dateStr ke waktu selesai saat ini (sesuai kebutuhan urutan kas & opname)
+      tx.dateStr = formatDateObjToStr(nowDone);
+      tx.displayDate = formatDateObjToDisplay(nowDone);
+      tx.amount = finalAmount;
+      tx.wallet = targetWallet;
+      tx.status_tugas = 'selesai';
+      tx.status_aktivitas = isPatentAktivitasWallet(targetWallet) ? 'belum_tercatat' : 'tercatat';
+
+      if (targetWallet && !registeredWallets.some(w => w.toLowerCase() === targetWallet.toLowerCase())) {
+        registeredWallets.push(targetWallet);
+        localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+      }
+
+      saveTransactionToIDB(tx);
+      recalculateAndSyncSelisihRecords();
+      closeCompleteTaskModal();
+      closeDetailModal();
+    }
+
+    /* --- RENDER TRANSAKSI & AKTIVITAS --- */
+    function renderTransactions() {
+      const container = document.getElementById('transactionsContainer');
+      container.innerHTML = '';
+
+      const walletsData = getDynamicWallets();
+      const checkedWallets = walletsData.filter(w => w.checked).map(w => w.name);
+
+      const sortedAllTx = [...transactionsData].sort((a, b) => new Date(b.dateStr.replace(/-/g, '/')) - new Date(a.dateStr.replace(/-/g, '/')));
+
+      const filtered = sortedAllTx.filter(tx => {
+        const txWalletNorm = isPatentAktivitasWallet(tx.wallet) ? PATENT_WALLET_AKTIVITAS : tx.wallet;
+        if (!checkedWallets.includes(txWalletNorm)) return false;
+
+        // Filter tab status tugas (Semua / Belum / Selesai / Kas Nyata)
+        const statusTugas = tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai');
+        if (activeTaskStatusFilter === 'belum' && statusTugas !== 'belum') return false;
+        if (activeTaskStatusFilter === 'selesai' && statusTugas !== 'selesai') return false;
+        if (activeTaskStatusFilter === 'keuangan' && isPatentAktivitasWallet(tx.wallet)) return false;
+
+        if (currentMode === 'all') return true;
+        if (currentMode === 'day' || currentMode === 'custom') {
+          return tx.dateStr.startsWith(activeFilterDate);
+        }
+        if (currentMode === 'month') {
+          return tx.dateStr.startsWith(activeFilterDate);
+        }
+        if (currentMode === 'periode') {
+          const s = periodeState.start;
+          const e = periodeState.end;
+          const mStartIdx = String(monthNamesArr.indexOf(s.month) + 1).padStart(2, '0');
+          const mEndIdx = String(monthNamesArr.indexOf(e.month) + 1).padStart(2, '0');
+          const startDate = `${s.year}-${mStartIdx}-${s.day}`;
+          const endDate = `${e.year}-${mEndIdx}-${e.day}`;
+          const txDate = tx.dateStr.split(' ')[0];
+          return txDate >= startDate && txDate <= endDate;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; text-align: center; color: #94a3b8; font-size: 0.85rem;">
+            Tidak ada data ditemukan untuk filter yang dipilih di "${currentDbName}".
+          </div>
+        `;
+        return;
+      }
+
+      const groups = {};
+      filtered.forEach(tx => {
+        const dateKey = tx.dateStr.split(' ')[0];
+        if (!groups[dateKey]) groups[dateKey] = [];
+        groups[dateKey].push(tx);
+      });
+
+      const sortedDateKeys = Object.keys(groups).sort((a, b) => new Date(b.replace(/-/g, '/')) - new Date(a.replace(/-/g, '/')));
+
+      sortedDateKeys.forEach(dateKey => {
+        const txsOnDate = groups[dateKey];
+        txsOnDate.sort((a, b) => new Date(b.dateStr.replace(/-/g, '/')) - new Date(a.dateStr.replace(/-/g, '/')));
+
+        const dateCard = document.createElement('div');
+        dateCard.className = 'date-group-card';
+
+        const dObj = new Date(dateKey.replace(/-/g, '/'));
+        const headerDateStr = `${daysIndo[dObj.getDay()]} ${dObj.getDate()} ${monthNamesArr[dObj.getMonth()]} ${dObj.getFullYear()}`;
+
+        const headerEl = document.createElement('div');
+        headerEl.className = 'date-group-header';
+        headerEl.innerHTML = `<span>${headerDateStr}</span>`;
+        dateCard.appendChild(headerEl);
+
+        const itemsContainer = document.createElement('div');
+        itemsContainer.style.display = 'flex';
+        itemsContainer.style.flexDirection = 'column';
+
+        txsOnDate.forEach(tx => {
+          const isTugasSelesai = (tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai')) === 'selesai';
+          const isTercatat = (tx.status_aktivitas || (isPatentAktivitasWallet(tx.wallet) ? 'belum_tercatat' : 'tercatat')) === 'tercatat';
+
+          const itemEl = document.createElement('div');
+          itemEl.className = 'date-tx-item'
+            + (tx.status === 'selisih_record' ? ' selisih-record-item' : '')
+            + (!isTugasSelesai ? ' task-pending-item' : '');
+          itemEl.onclick = () => openDetailModal(tx);
+
+          const amountFormatted = formatTxAmount(tx);
+          const fullTime = tx.dateStr.split(' ')[1] || '00:00:00';
+          const timeOnly = fullTime.substring(0, 5);
+
+          const taskBadgeHtml = isTugasSelesai
+            ? `<span class="badge-recorded badge-task-done">Selesai</span>`
+            : `<span class="badge-recorded badge-task-pending">Belum</span>`;
+
+          const statusBadgeHtml = isTercatat
+            ? `<span class="badge-recorded yes">Tercatat</span>`
+            : `<span class="badge-recorded no">Plan / Sementara</span>`;
+
+          const hasDifferentPlanDate = tx.planDateStr && tx.planDateStr.split(' ')[0] !== tx.dateStr.split(' ')[0];
+          const planInfoSmall = hasDifferentPlanDate
+            ? `<div style="font-size: 0.68rem; color: #059669; font-weight: 500;">Plan: ${tx.planDateStr.split(' ')[0]}</div>`
+            : '';
+
+          const checkBtnHtml = tx.status === 'selisih_record'
+            ? `<div style="width: 24px;"></div>`
+            : `<button type="button" class="btn-quick-task-check ${isTugasSelesai ? 'checked' : ''}" onclick="handleQuickToggleTask(event, ${tx.id})" title="${isTugasSelesai ? 'Tandai Belum Selesai' : 'Tandai Selesai'}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </button>`;
+
+          itemEl.innerHTML = `
+            ${checkBtnHtml}
+            <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #2563eb; font-family: monospace; background: #eff6ff; padding: 1px 6px; border-radius: 4px; width: fit-content;">${timeOnly}</div>
+                ${taskBadgeHtml}
+                ${statusBadgeHtml}
+              </div>
+              <div style="font-size: 0.875rem; font-weight: 600; color: #1e293b; word-break: break-word; ${!isTugasSelesai ? '' : ''}">${tx.category}</div>
+              <div style="font-size: 0.75rem; color: #64748b; line-height: 1.3em; word-break: break-word;">${tx.note}</div>
+              ${planInfoSmall}
+            </div>
+            <div style="text-align: right; display: flex; flex-direction: column; gap: 3px;">
+              <div style="font-size: 0.92rem; font-weight: 700;" class="tx-amount ${tx.amount === 0 && tx.status !== 'opname' ? 'neutral' : tx.type}">${amountFormatted}</div>
+              <div style="font-size: 0.75rem; color: ${isPatentAktivitasWallet(tx.wallet) ? '#d97706' : '#2563eb'}; font-weight: 600;">${tx.wallet}</div>
+            </div>
+          `;
+          itemsContainer.appendChild(itemEl);
+        });
+
+        dateCard.appendChild(itemsContainer);
+        container.appendChild(dateCard);
+      });
+    }
+
+    function formatTxAmount(tx) {
+      if (tx.amount === 0 && tx.status !== 'opname') return 'Aktivitas (Rp 0)';
+      if (tx.status === 'pemasukan' || (tx.status === 'selisih_record' && tx.type === 'plus')) return '+ Rp ' + tx.amount.toLocaleString('id-ID');
+      if (tx.status === 'pengeluaran' || (tx.status === 'selisih_record' && tx.type === 'minus')) return '- Rp ' + tx.amount.toLocaleString('id-ID');
+      return 'Rp ' + tx.amount.toLocaleString('id-ID') + ' (Opname)';
+    }
+
+    function openWalletModal(mode, walletName = '') {
+      if (isPatentAktivitasWallet(walletName)) {
+        alert('Wallet "Aktivitas" adalah wallet paten dan tidak dapat diubah namanya.');
+        return;
+      }
+
+      const modal = document.getElementById('walletModal');
+      const titleEl = document.getElementById('walletModalTitle');
+      const nameInput = document.getElementById('walletNameInput');
+      const editOldNameInput = document.getElementById('editWalletOldName');
+      const errorMsg = document.getElementById('nameError');
+
+      errorMsg.style.display = 'none';
+
+      if (mode === 'add') {
+        titleEl.innerText = 'Tambah Wallet Baru';
+        nameInput.value = '';
+        editOldNameInput.value = '';
+      } else if (mode === 'edit') {
+        titleEl.innerText = 'Edit Nama Wallet';
+        nameInput.value = walletName;
+        editOldNameInput.value = walletName;
+      }
+
+      modal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeWalletModal() {
+      document.getElementById('walletModal').classList.remove('active');
+      document.body.style.overflow = 'auto';
+    }
+
+    function closeWalletOutside(event) {
+      if (event.target === document.getElementById('walletModal')) closeWalletModal();
+    }
+
+    function handleWalletSubmit(event) {
+      event.preventDefault();
+      const newWalletName = document.getElementById('walletNameInput').value.trim();
+      const oldWalletName = document.getElementById('editWalletOldName').value;
+      const errorMsg = document.getElementById('nameError');
+
+      if (isPatentAktivitasWallet(newWalletName)) {
+        errorMsg.innerText = 'Nama "Aktivitas" sudah digunakan sebagai wallet paten!';
+        errorMsg.style.display = 'block';
+        return;
+      }
+
+      const existingWallets = getDynamicWallets().map(w => w.name.toLowerCase());
+
+      if (oldWalletName) {
+        if (newWalletName.toLowerCase() !== oldWalletName.toLowerCase() && existingWallets.includes(newWalletName.toLowerCase())) {
+          errorMsg.innerText = 'Nama wallet sudah digunakan!';
+          errorMsg.style.display = 'block';
+          return;
+        }
+
+        transactionsData.forEach(tx => {
+          if (tx.wallet === oldWalletName) {
+            tx.wallet = newWalletName;
+            saveTransactionToIDB(tx);
+          }
+        });
+
+        const idx = registeredWallets.indexOf(oldWalletName);
+        if (idx !== -1) registeredWallets[idx] = newWalletName;
+        localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+
+        if (walletCheckPreferences[oldWalletName] !== undefined) {
+          walletCheckPreferences[newWalletName] = walletCheckPreferences[oldWalletName];
+          delete walletCheckPreferences[oldWalletName];
+          localStorage.setItem('wallet_pref_' + currentDbName, JSON.stringify(walletCheckPreferences));
+        }
+
+      } else {
+        if (existingWallets.includes(newWalletName.toLowerCase())) {
+          errorMsg.innerText = 'Nama wallet sudah digunakan!';
+          errorMsg.style.display = 'block';
+          return;
+        }
+
+        if (!registeredWallets.includes(newWalletName)) {
+          registeredWallets.push(newWalletName);
+          localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+        }
+      }
+
+      recalculateAndSyncSelisihRecords();
+      closeWalletModal();
+    }
+
+    function deleteWallet(walletName) {
+      if (isPatentAktivitasWallet(walletName)) {
+        alert('Wallet "Aktivitas" adalah wallet paten dan tidak dapat dihapus.');
+        return;
+      }
+
+      if (confirm(`Hapus wallet "${walletName}" beserta seluruh transaksi di dalamnya dari database?`)) {
+        const txToDelete = transactionsData.filter(tx => tx.wallet === walletName);
+        txToDelete.forEach(tx => deleteTransactionFromIDB(tx.id));
+
+        transactionsData = transactionsData.filter(tx => tx.wallet !== walletName);
+        registeredWallets = registeredWallets.filter(w => w !== walletName);
+        localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+
+        delete walletCheckPreferences[walletName];
+        localStorage.setItem('wallet_pref_' + currentDbName, JSON.stringify(walletCheckPreferences));
+
+        recalculateAndSyncSelisihRecords();
+      }
+    }
+
+    /* --- MODAL DETAIL TRANSAKSI & FUNGSI EDIT/HAPUS --- */
+    function openDetailModal(tx) {
+      const isTugasSelesai = (tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai')) === 'selesai';
+      const statusAkt = tx.status_aktivitas || (isPatentAktivitasWallet(tx.wallet) ? 'belum_tercatat' : 'tercatat');
+
+      document.getElementById('valStatusTugas').innerHTML = isTugasSelesai
+        ? `<span class="badge-recorded badge-task-done" style="font-size: 0.8rem; padding: 3px 8px;">Selesai (selesai)</span>`
+        : `<span class="badge-recorded badge-task-pending" style="font-size: 0.8rem; padding: 3px 8px;">Belum Selesai (belum)</span>`;
+
+      document.getElementById('labelDateMain').innerText = isTugasSelesai
+        ? 'Tanggal & Waktu Selesai / Transaksi (dateStr)'
+        : 'Tanggal Rencana Aktivitas (dateStr)';
+      document.getElementById('valDate').innerText = tx.displayDate;
+
+      const planStr = tx.planDateStr || tx.dateStr;
+      document.getElementById('valPlanDate').innerText = formatDateStrToDisplay(planStr);
+
+      document.getElementById('valWallet').innerText = tx.wallet;
+      document.getElementById('valCategory').innerText = tx.category;
+      document.getElementById('valNote').innerText = tx.note;
+
+      document.getElementById('valStatusAktivitas').innerText = statusAkt === 'tercatat'
+        ? 'Tercatat di pembukuan (tercatat)'
+        : 'Belum tercatat di pembukuan - Wallet Aktivitas (belum_tercatat)';
+      
+      const amountEl = document.getElementById('valAmount');
+      amountEl.innerText = formatTxAmount(tx);
+      amountEl.className = 'detail-value amount ' + tx.type;
+
+      const deleteBtn = document.getElementById('btnDeleteTx');
+      const editBtn = document.getElementById('btnEditTx');
+      const toggleCompleteBtn = document.getElementById('btnToggleCompleteModal');
+
+      if (tx.status === 'selisih_record') {
+        editBtn.style.display = 'none';
+        deleteBtn.style.display = 'none';
+        toggleCompleteBtn.style.display = 'none';
+      } else {
+        editBtn.style.display = 'block';
+        deleteBtn.style.display = 'block';
+        toggleCompleteBtn.style.display = 'block';
+
+        if (!isTugasSelesai) {
+          toggleCompleteBtn.innerText = 'Selesaikan & Realisasikan Sekarang';
+          toggleCompleteBtn.style.backgroundColor = '#059669';
+          toggleCompleteBtn.onclick = () => openCompleteTaskModal(tx);
+        } else {
+          toggleCompleteBtn.innerText = 'Kembalikan ke Status Belum Selesai';
+          toggleCompleteBtn.style.backgroundColor = '#d97706';
+          toggleCompleteBtn.onclick = (e) => {
+            closeDetailModal();
+            handleQuickToggleTask(e, tx.id);
+          };
+        }
+
+        editBtn.onclick = () => {
+          closeDetailModal();
+          openEditTxModal(tx);
+        };
+
+        deleteBtn.onclick = () => {
+          if (confirm("Yakin ingin menghapus data ini?")) {
+            deleteTransactionFromIDB(tx.id);
+            transactionsData = transactionsData.filter(item => item.id !== tx.id);
+            recalculateAndSyncSelisihRecords();
+            closeDetailModal();
+          }
+        };
+      }
+
+      document.getElementById('txModal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeDetailModal() {
+      document.getElementById('txModal').classList.remove('active');
+      document.body.style.overflow = 'auto';
+    }
+
+    function closeOnOutside(event) {
+      if (event.target === document.getElementById('txModal')) closeDetailModal();
+    }
+
+    /* --- PILIH STATUS TUGAS DI FORM (BELUM / SELESAI) --- */
+    function selectTaskStatus(statusVal) {
+      document.getElementById('txStatusTugasInput').value = statusVal;
+      const btnBelum = document.getElementById('btnTaskStatusBelum');
+      const btnSelesai = document.getElementById('btnTaskStatusSelesai');
+      const dateLabel = document.getElementById('txDatePickerLabel');
+      const walletInput = document.getElementById('txWalletInput');
+      const checkbox = document.getElementById('txStatusAktivitasCheckbox');
+
+      btnBelum.classList.remove('active-belum');
+      btnSelesai.classList.remove('active-selesai');
+
+      if (statusVal === 'belum') {
+        btnBelum.classList.add('active-belum');
+        dateLabel.innerText = '4. Tanggal & Waktu Plan Awal (jj:mm:dd)';
+        walletInput.value = PATENT_WALLET_AKTIVITAS;
+        checkbox.checked = false;
+      } else {
+        btnSelesai.classList.add('active-selesai');
+        dateLabel.innerText = '4. Tanggal & Waktu Selesai Transaksi (jj:mm:dd)';
+        if (isPatentAktivitasWallet(walletInput.value)) {
+          walletInput.value = '';
+        }
+        checkbox.checked = true;
+      }
+    }
+
+    function handleStatusAktivitasCheckboxChange(isChecked) {
+      const walletInput = document.getElementById('txWalletInput');
+      if (!isChecked) {
+        walletInput.value = PATENT_WALLET_AKTIVITAS;
+        document.getElementById('walletDropdownList').style.display = 'none';
+      } else {
+        if (isPatentAktivitasWallet(walletInput.value)) {
+          walletInput.value = '';
+        }
+      }
+    }
+
+    function handleWalletInputTyping(val) {
+      const checkbox = document.getElementById('txStatusAktivitasCheckbox');
+      if (isPatentAktivitasWallet(val)) {
+        checkbox.checked = false;
+      } else if (val.trim() !== '') {
+        checkbox.checked = true;
+      }
+      filterWalletDropdown(val);
+    }
+
+    /* --- MODAL EDIT TRANSAKSI --- */
+    function openEditTxModal(tx) {
+      document.getElementById('txEditIdInput').value = tx.id;
+      document.getElementById('txPlanDateHidden').value = tx.planDateStr || tx.dateStr;
+      document.getElementById('txModalFormTitle').innerText = 'Edit Aktivitas / Transaksi';
+      document.getElementById('btnSubmitTxForm').innerText = 'Simpan Perubahan';
+
+      const statusTugas = tx.status_tugas || (isPatentAktivitasWallet(tx.wallet) ? 'belum' : 'selesai');
+      selectTaskStatus(statusTugas);
+
+      document.getElementById('txTitleInput').value = tx.note || '';
+      document.getElementById('txStatusInput').value = tx.status || 'pengeluaran';
+      handleStatusChange(tx.status);
+
+      document.getElementById('txCategoryInput').value = tx.category || 'Belanja Bulanan';
+      document.getElementById('txAmountInput').value = tx.amount !== undefined ? tx.amount.toLocaleString('id-ID') : '0';
+      document.getElementById('txNoteInput').value = tx.note || '';
+      document.getElementById('txWalletInput').value = tx.wallet || '';
+
+      const isTercatat = (tx.status_aktivitas || (isPatentAktivitasWallet(tx.wallet) ? 'belum_tercatat' : 'tercatat')) === 'tercatat';
+      document.getElementById('txStatusAktivitasCheckbox').checked = isTercatat;
+
+      const dObj = new Date(tx.dateStr.replace(/-/g, '/'));
+      selectedHour = dObj.getHours();
+      selectedMinute = dObj.getMinutes();
+      selectedSecond = dObj.getSeconds();
+      gCalendarState.year = dObj.getFullYear();
+      gCalendarState.month = dObj.getMonth();
+      gCalendarState.selectedDay = dObj.getDate();
+
+      initGoogleDatePicker();
+
+      document.getElementById('addTxModal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function openAddTxModal() {
+      document.getElementById('txEditIdInput').value = '';
+      document.getElementById('txPlanDateHidden').value = '';
+      document.getElementById('txModalFormTitle').innerText = 'Tambah Aktivitas / Transaksi';
+      document.getElementById('btnSubmitTxForm').innerText = 'Simpan Data';
+
+      selectTaskStatus('selesai');
+
+      document.getElementById('txTitleInput').value = '';
+      document.getElementById('txStatusInput').value = 'pengeluaran';
+      handleStatusChange('pengeluaran');
+      
+      document.getElementById('txAmountInput').value = '';
+      document.getElementById('txNoteInput').value = '';
+      document.getElementById('txWalletInput').value = '';
+      document.getElementById('txStatusAktivitasCheckbox').checked = true;
+      
+      const now = new Date();
+      selectedHour = now.getHours();
+      selectedMinute = now.getMinutes();
+      selectedSecond = now.getSeconds();
+      gCalendarState.year = now.getFullYear();
+      gCalendarState.month = now.getMonth();
+      gCalendarState.selectedDay = now.getDate();
+
+      initGoogleDatePicker();
+
+      document.getElementById('addTxModal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeAddTxModal() {
+      document.getElementById('addTxModal').classList.remove('active');
+      document.getElementById('walletDropdownList').style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+
+    function closeAddTxOutside(event) {
+      if (event.target === document.getElementById('addTxModal')) closeAddTxModal();
+    }
+
+    function showWalletDropdown() {
+      filterWalletDropdown(document.getElementById('txWalletInput').value);
+    }
+
+    function filterWalletDropdown(keyword) {
+      const dropdown = document.getElementById('walletDropdownList');
+      dropdown.innerHTML = '';
+      
+      const wallets = getDynamicWallets();
+      const filtered = wallets.filter(w => w.name.toLowerCase().includes(keyword.toLowerCase()));
+
+      if (filtered.length === 0) {
+        dropdown.style.display = 'none';
+        return;
+      }
+
+      dropdown.style.display = 'block';
+      filtered.forEach(w => {
+        const item = document.createElement('div');
+        item.className = 'wallet-dropdown-item';
+        item.innerText = w.isPatent ? `${w.name} (Wallet Paten - Plan / Sementara)` : w.name;
+        item.onclick = () => {
+          document.getElementById('txWalletInput').value = w.name;
+          document.getElementById('txStatusAktivitasCheckbox').checked = !w.isPatent;
+          dropdown.style.display = 'none';
+        };
+        dropdown.appendChild(item);
+      });
+    }
+
+    function handleStatusChange(status) {
+      const catSelect = document.getElementById('txCategoryInput');
+      if (status === 'opname') {
+        catSelect.value = 'Opname';
+        catSelect.disabled = true;
+      } else {
+        catSelect.disabled = false;
+        if (catSelect.value === 'Opname') catSelect.value = 'Belanja Bulanan';
+      }
+    }
+
+    function initGoogleDatePicker() {
+      const yearSelect = document.getElementById('gYearSelect');
+      yearSelect.innerHTML = '';
+      const currentYear = nowInit.getFullYear();
+      for (let y = currentYear - 3; y <= currentYear + 3; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.innerText = y;
+        if (y === gCalendarState.year) opt.selected = true;
+        yearSelect.appendChild(opt);
+      }
+      renderGoogleCalendar();
+      updateClockDisplay();
+    }
+
+    function changeMonth(delta) {
+      gCalendarState.month += delta;
+      if (gCalendarState.month < 0) {
+        gCalendarState.month = 11;
+        gCalendarState.year--;
+      } else if (gCalendarState.month > 11) {
+        gCalendarState.month = 0;
+        gCalendarState.year++;
+      }
+      document.getElementById('gYearSelect').value = gCalendarState.year;
+      renderGoogleCalendar();
+    }
+
+    function renderGoogleCalendar() {
+      const yearSelect = document.getElementById('gYearSelect');
+      gCalendarState.year = parseInt(yearSelect.value);
+      document.getElementById('gMonthTitle').innerText = monthNamesArr[gCalendarState.month];
+
+      const grid = document.getElementById('gCalendarGrid');
+      grid.innerHTML = '';
+
+      dayNamesShort.forEach(d => {
+        const dEl = document.createElement('div');
+        dEl.className = 'g-day-name';
+        dEl.innerText = d;
+        grid.appendChild(dEl);
+      });
+
+      const firstDayIdx = new Date(gCalendarState.year, gCalendarState.month, 1).getDay();
+      const totalDays = new Date(gCalendarState.year, gCalendarState.month + 1, 0).getDate();
+
+      if (gCalendarState.selectedDay > totalDays) {
+        gCalendarState.selectedDay = totalDays;
+      }
+
+      for (let i = 0; i < firstDayIdx; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'g-day-cell empty';
+        grid.appendChild(emptyCell);
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const cell = document.createElement('div');
+        cell.className = 'g-day-cell' + (day === gCalendarState.selectedDay ? ' active' : '');
+        cell.innerText = day;
+        cell.onclick = () => {
+          grid.querySelectorAll('.g-day-cell').forEach(c => c.classList.remove('active'));
+          cell.classList.add('active');
+          gCalendarState.selectedDay = day;
+        };
+        grid.appendChild(cell);
+      }
+    }
+
+    function updateClockDisplay() {
+      const hStr = String(selectedHour).padStart(2, '0');
+      const mStr = String(selectedMinute).padStart(2, '0');
+      const sStr = String(selectedSecond).padStart(2, '0');
+      document.getElementById('clockDisplayTime').innerText = `${hStr}:${mStr}:${sStr}`;
+    }
+
+    function updatePopupClockPreview() {
+      const hStr = String(tempHour).padStart(2, '0');
+      const mStr = String(tempMinute).padStart(2, '0');
+      const sStr = String(tempSecond).padStart(2, '0');
+      document.getElementById('popupClockPreview').innerText = `${hStr}:${mStr}:${sStr}`;
+    }
+
+    const WHEEL_ITEM_HEIGHT = 36;
+
+    function openTimePickerModal() {
+      tempHour = selectedHour;
+      tempMinute = selectedMinute;
+      tempSecond = selectedSecond;
+
+      updatePopupClockPreview();
+      renderTimeColumns();
+
+      document.getElementById('timePickerModal').classList.add('active');
+      setWheelPositionsInstant();
+    }
+
+    function closeTimePickerModal() {
+      document.getElementById('timePickerModal').classList.remove('active');
+    }
+
+    function closeTimePickerOutside(event) {
+      if (event.target === document.getElementById('timePickerModal')) closeTimePickerModal();
+    }
+
+    function confirmTimePickerModal() {
+      selectedHour = tempHour;
+      selectedMinute = tempMinute;
+      selectedSecond = tempSecond;
+      updateClockDisplay();
+      closeTimePickerModal();
+    }
+
+    function renderTimeColumns() {
+      buildTimeWheel('timeColHour', 24, tempHour, (val) => { tempHour = val; updatePopupClockPreview(); });
+      buildTimeWheel('timeColMinute', 60, tempMinute, (val) => { tempMinute = val; updatePopupClockPreview(); });
+      buildTimeWheel('timeColSecond', 60, tempSecond, (val) => { tempSecond = val; updatePopupClockPreview(); });
+    }
+
+    function buildTimeWheel(containerId, count, initialVal, onValueChange) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      for (let i = 0; i < count; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'time-item-btn' + (i === initialVal ? ' in-blue' : '');
+        btn.dataset.val = i;
+        btn.innerText = String(i).padStart(2, '0');
+
+        btn.onclick = () => {
+          container.scrollTo({ top: i * WHEEL_ITEM_HEIGHT, behavior: 'smooth' });
+        };
+
+        container.appendChild(btn);
+      }
+
+      container.onscroll = () => {
+        const rawIndex = Math.round(container.scrollTop / WHEEL_ITEM_HEIGHT);
+        const clampedVal = Math.max(0, Math.min(count - 1, rawIndex));
+
+        const buttons = container.querySelectorAll('.time-item-btn');
+        buttons.forEach((b, idx) => {
+          if (idx === clampedVal) {
+            if (!b.classList.contains('in-blue')) b.classList.add('in-blue');
+          } else {
+            if (b.classList.contains('in-blue')) b.classList.remove('in-blue');
+          }
+        });
+
+        onValueChange(clampedVal);
+      };
+    }
+
+    function setWheelPositionsInstant() {
+      requestAnimationFrame(() => {
+        const colH = document.getElementById('timeColHour');
+        const colM = document.getElementById('timeColMinute');
+        const colS = document.getElementById('timeColSecond');
+
+        if (colH) colH.scrollTop = tempHour * WHEEL_ITEM_HEIGHT;
+        if (colM) colM.scrollTop = tempMinute * WHEEL_ITEM_HEIGHT;
+        if (colS) colS.scrollTop = tempSecond * WHEEL_ITEM_HEIGHT;
+      });
+    }
+
+    /* --- SUBMIT TAMBAH ATAU EDIT TRANSAKSI & AKTIVITAS --- */
+    function handleAddTxSubmit(e) {
+      e.preventDefault();
+
+      const editId = document.getElementById('txEditIdInput').value;
+      const existingPlanDate = document.getElementById('txPlanDateHidden').value;
+      const status_tugas = document.getElementById('txStatusTugasInput').value || 'selesai';
+      const title = document.getElementById('txTitleInput').value.trim();
+      const status = document.getElementById('txStatusInput').value;
+      const category = status === 'opname' ? 'Opname' : document.getElementById('txCategoryInput').value;
+
+      const rawAmountStr = document.getElementById('txAmountInput').value.replace(/\./g, '');
+      const amount = parseFloat(rawAmountStr) || 0;
+
+      const note = document.getElementById('txNoteInput').value.trim() || title;
+      const isTercatatChecked = document.getElementById('txStatusAktivitasCheckbox').checked;
+
+      let wallet = document.getElementById('txWalletInput').value.trim();
+      let status_aktivitas = 'tercatat';
+
+      // Jika status tugas masih BELUM selesai, paksa ke wallet paten Aktivitas agar tidak ganggu saldo kas
+      if (status_tugas === 'belum' || !isTercatatChecked || isPatentAktivitasWallet(wallet)) {
+        wallet = PATENT_WALLET_AKTIVITAS;
+        status_aktivitas = 'belum_tercatat';
+      } else {
+        status_aktivitas = 'tercatat';
+      }
+
+      if (wallet && !registeredWallets.some(w => w.toLowerCase() === wallet.toLowerCase())) {
+        registeredWallets.push(wallet);
+        localStorage.setItem('wallet_list_' + currentDbName, JSON.stringify(registeredWallets));
+      }
+
+      const hour = String(selectedHour).padStart(2, '0');
+      const minute = String(selectedMinute).padStart(2, '0');
+      const second = String(selectedSecond).padStart(2, '0');
+      const mIdx = String(gCalendarState.month + 1).padStart(2, '0');
+      const dIdx = String(gCalendarState.selectedDay).padStart(2, '0');
+
+      const dateStr = `${gCalendarState.year}-${mIdx}-${dIdx} ${hour}:${minute}:${second}`;
+      const displayDate = `${gCalendarState.selectedDay} ${monthNamesArr[gCalendarState.month]} ${gCalendarState.year}, ${hour}:${minute}:${second}`;
+      const planDateStr = existingPlanDate || dateStr;
+
+      let type = 'plus';
+      if (status === 'pengeluaran') type = 'minus';
+      if (status === 'opname') type = 'opname';
+
+      if (editId) {
+        const txIdNum = Number(editId);
+        const idx = transactionsData.findIndex(t => t.id === txIdNum);
+        if (idx !== -1) {
+          transactionsData[idx] = {
+            id: txIdNum,
+            dateStr,
+            planDateStr,
+            displayDate,
+            wallet,
+            category,
+            note,
+            amount,
+            type,
+            status,
+            status_aktivitas,
+            status_tugas
+          };
+          saveTransactionToIDB(transactionsData[idx]);
+        }
+      } else {
+        const newTx = {
+          id: Date.now(),
+          dateStr,
+          planDateStr,
+          displayDate,
+          wallet,
+          category,
+          note,
+          amount,
+          type,
+          status,
+          status_aktivitas,
+          status_tugas
+        };
+
+        transactionsData.push(newTx);
+        saveTransactionToIDB(newTx);
+      }
+
+      recalculateAndSyncSelisihRecords();
+      closeAddTxModal();
+    }
+  </script>
+
+</body>
+</html>
